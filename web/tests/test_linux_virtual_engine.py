@@ -335,35 +335,72 @@ class PersistenceTests(unittest.TestCase):
         loaded = self.engine.load_state(make_learner_id())
         self.assertIsNone(loaded)
 
-    def test_backup_and_recovery(self):
+    def test_backup_created_on_second_write(self):
         path = self.engine._learner_path(self.learner_id)
-        self.engine.execute(self.learner_id, "touch archivo.txt")
-        # El archivo principal existe
-        self.assertTrue(path.exists())
-        # Corromper el principal
-        path.write_text("{corrupt json")
-        # El backup (.bak) debería existir desde la escritura anterior
         bak_path = path.with_suffix(path.suffix + ".bak")
-        # Si el backup existe, el motor debería recuperarlo
-        engine2 = linux_virtual_engine.VirtualLinuxEngine()
-        try:
-            result = engine2.execute(self.learner_id, "pwd")
-            # Si se recuperó, pwd funciona
-            self.assertTrue(result["ok"])
-        except linux_virtual_engine.VirtualLinuxError:
-            # Si no hubo backup, debe fallar con error de recuperación
-            pass
-
-    def test_corrupt_without_backup_raises(self):
-        path = self.engine._learner_path(self.learner_id)
-        # Primero crear un estado válido
         self.engine.execute(self.learner_id, "touch archivo.txt")
+        self.assertFalse(bak_path.exists())
+        self.engine.execute(self.learner_id, "touch otro.txt")
+        self.assertTrue(bak_path.exists())
+
+    def test_recovery_from_corrupt_main_with_valid_backup(self):
+        path = self.engine._learner_path(self.learner_id)
+        bak_path = path.with_suffix(path.suffix + ".bak")
+        self.engine.execute(self.learner_id, "mkdir reportes")
+        self.engine.execute(self.learner_id, 'echo "contenido" > informe.txt')
+        # La tercera escritura deja el backup con informe.txt ya presente.
+        self.engine.execute(self.learner_id, "touch extra.txt")
+        self.assertTrue(bak_path.exists())
+        backup_data = json.loads(bak_path.read_text(encoding="utf-8"))
+        self.assertEqual(backup_data["schema_version"], linux_virtual_engine.SCHEMA_VERSION)
+
+        path.write_text("{corrupt json", encoding="utf-8")
+        engine2 = linux_virtual_engine.VirtualLinuxEngine()
+        result = engine2.execute(self.learner_id, "cat informe.txt")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], "contenido")
+
+        restored = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(restored["schema_version"], linux_virtual_engine.SCHEMA_VERSION)
+        self.assertEqual(restored["learner_id"], self.learner_id)
+        self.assertEqual(restored["history"][-1], "cat informe.txt")
+
+    def test_recovery_from_missing_main_with_valid_backup(self):
+        path = self.engine._learner_path(self.learner_id)
+        self.engine.execute(self.learner_id, "touch archivo.txt")
+        self.engine.execute(self.learner_id, "touch otro.txt")
+        path.unlink()
+        engine2 = linux_virtual_engine.VirtualLinuxEngine()
+        result = engine2.execute(self.learner_id, "pwd")
+        self.assertTrue(result["ok"])
         self.assertTrue(path.exists())
-        # Luego corromper el principal
-        path.write_text("{corrupt json")
+
+    def test_corrupt_main_and_corrupt_backup_raises(self):
+        path = self.engine._learner_path(self.learner_id)
+        bak_path = path.with_suffix(path.suffix + ".bak")
+        self.engine.execute(self.learner_id, "touch archivo.txt")
+        self.engine.execute(self.learner_id, "touch otro.txt")
+        path.write_text("{corrupt main", encoding="utf-8")
+        bak_path.write_text("{corrupt backup", encoding="utf-8")
         engine2 = linux_virtual_engine.VirtualLinuxEngine()
         with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
             engine2.execute(self.learner_id, "pwd")
+
+    def test_corrupt_main_without_backup_raises(self):
+        path = self.engine._learner_path(self.learner_id)
+        # Primera escritura: no genera backup.
+        self.engine.execute(self.learner_id, "touch archivo.txt")
+        self.assertFalse(path.with_suffix(path.suffix + ".bak").exists())
+        path.write_text("{corrupt json", encoding="utf-8")
+        engine2 = linux_virtual_engine.VirtualLinuxEngine()
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            engine2.execute(self.learner_id, "pwd")
+
+    def test_load_missing_state_does_not_create_files(self):
+        learner = make_learner_id()
+        self.assertIsNone(self.engine.load_state(learner))
+        self.assertFalse((linux_virtual_engine.VIRTUAL_FS_DIR / f"{learner}.json").exists())
+        self.assertFalse((linux_virtual_engine.VIRTUAL_FS_DIR / f"{learner}.json.bak").exists())
 
     def test_atomic_write_no_temp_left(self):
         path = self.engine._learner_path(self.learner_id)
@@ -565,6 +602,755 @@ class AcceptanceSequenceTests(unittest.TestCase):
         self.assertEqual(r["output"], "Prueba de Linux")
         r = engine2.execute(learner, "pwd")
         self.assertEqual(r["output"], "/terminal/reportes")
+
+
+class HardeningLimitsTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine.clear()
+
+    def test_max_depth_enforced_on_mkdir(self):
+        path = ""
+        for depth in range(1, 10):
+            path = f"{path}/d{depth}" if path else f"d{depth}"
+            result = self.engine.execute(self.learner_id, f"mkdir -p {path}")
+            self.assertTrue(result["ok"], f"Fallo en profundidad {depth}: {result.get('error')}")
+        result = self.engine.execute(self.learner_id, f"mkdir -p {path}/d10")
+        self.assertFalse(result["ok"])
+        self.assertIsNotNone(result["error"])
+        self.assertIn("profundidad", result["error"])
+
+    def test_max_depth_enforced_on_touch(self):
+        path = ""
+        for depth in range(1, 10):
+            path = f"{path}/d{depth}" if path else f"d{depth}"
+            self.engine.execute(self.learner_id, f"mkdir -p {path}")
+        result = self.engine.execute(self.learner_id, f"touch {path}/d10.txt")
+        self.assertFalse(result["ok"])
+        self.assertIsNotNone(result["error"])
+
+    def test_file_size_limit_enforced(self):
+        filesystem = linux_virtual_engine.VirtualFilesystem(self.learner_id)
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            self.engine._create_file_at(
+                filesystem, "grande.txt", "x" * (linux_virtual_engine.MAX_FILE_BYTES + 1)
+            )
+        mutated = self.engine._create_file_at(
+            filesystem, "exacto.txt", "x" * linux_virtual_engine.MAX_FILE_BYTES
+        )
+        self.assertTrue(mutated)
+
+    def test_load_rejects_oversized_file(self):
+        data = {
+            "learner_id": self.learner_id,
+            "filesystem": {
+                "name": "",
+                "type": "directory",
+                "children": {
+                    "terminal": {
+                        "name": "terminal",
+                        "type": "directory",
+                        "children": {
+                            "big.txt": {
+                                "name": "big.txt",
+                                "type": "file",
+                                "content": "x" * (linux_virtual_engine.MAX_FILE_BYTES + 1),
+                            }
+                        },
+                    }
+                },
+            },
+            "cwd": "/terminal",
+        }
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            linux_virtual_engine.VirtualFilesystem.from_dict(data)
+
+    def test_load_rejects_excessive_depth(self):
+        node = {"name": "d9", "type": "directory", "children": {}}
+        for depth in range(8, -1, -1):
+            node = {"name": f"d{depth}", "type": "directory", "children": {f"d{depth + 1}": node}}
+        data = {
+            "learner_id": self.learner_id,
+            "filesystem": {
+                "name": "",
+                "type": "directory",
+                "children": {"terminal": {"name": "terminal", "type": "directory", "children": {"x": node}}},
+            },
+            "cwd": "/terminal",
+        }
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            linux_virtual_engine.VirtualFilesystem.from_dict(data)
+
+    def test_load_rejects_invalid_node_type(self):
+        data = {
+            "learner_id": self.learner_id,
+            "filesystem": {
+                "name": "",
+                "type": "directory",
+                "children": {"terminal": {"name": "terminal", "type": "link", "children": {}}},
+            },
+            "cwd": "/terminal",
+        }
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            linux_virtual_engine.VirtualFilesystem.from_dict(data)
+
+    def test_load_rejects_invalid_names(self):
+        for bad_name in ("", ".", "..", "a/b", "a\x00b", "x" * 300):
+            data = {
+                "learner_id": self.learner_id,
+                "filesystem": {
+                    "name": "",
+                    "type": "directory",
+                    "children": {
+                        "terminal": {
+                            "name": "terminal",
+                            "type": "directory",
+                            "children": {bad_name: {"name": bad_name, "type": "file", "content": ""}},
+                        }
+                    },
+                },
+                "cwd": "/terminal",
+            }
+            with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+                linux_virtual_engine.VirtualFilesystem.from_dict(data)
+
+    def test_load_rejects_size_mismatch(self):
+        data = {
+            "learner_id": self.learner_id,
+            "filesystem": {
+                "name": "",
+                "type": "directory",
+                "children": {
+                    "terminal": {
+                        "name": "terminal",
+                        "type": "directory",
+                        "children": {"a.txt": {"name": "a.txt", "type": "file", "content": "hola", "size": 99}},
+                    }
+                },
+            },
+            "cwd": "/terminal",
+        }
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            linux_virtual_engine.VirtualFilesystem.from_dict(data)
+
+    def test_load_rejects_invalid_cwd(self):
+        base = {
+            "learner_id": self.learner_id,
+            "filesystem": {
+                "name": "",
+                "type": "directory",
+                "children": {"terminal": {"name": "terminal", "type": "directory", "children": {}}},
+            },
+        }
+        for bad_cwd in ("/noexiste", "/terminal/../..", 123):
+            data = dict(base)
+            data["cwd"] = bad_cwd
+            with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+                linux_virtual_engine.VirtualFilesystem.from_dict(data)
+
+    def test_load_rejects_missing_terminal(self):
+        data = {
+            "learner_id": self.learner_id,
+            "filesystem": {"name": "", "type": "directory", "children": {}},
+            "cwd": "/terminal",
+        }
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            linux_virtual_engine.VirtualFilesystem.from_dict(data)
+
+
+class HardeningPersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine.clear()
+
+    def _write_document(self, owner_id, **overrides):
+        filesystem = linux_virtual_engine.VirtualFilesystem(owner_id)
+        document = {
+            "schema_version": linux_virtual_engine.SCHEMA_VERSION,
+            "learner_id": owner_id,
+            "filesystem": filesystem.to_dict(),
+            "cwd": "/terminal",
+            "history": [],
+            "created_at": linux_virtual_engine._now_iso(),
+            "updated_at": linux_virtual_engine._now_iso(),
+        }
+        document.update(overrides)
+        path = linux_virtual_engine.VIRTUAL_FS_DIR / f"{owner_id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(document), encoding="utf-8")
+        return path
+
+    def test_schema_version_mismatch_rejected(self):
+        learner = make_learner_id()
+        self._write_document(learner, schema_version=999)
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            self.engine.load_state(learner)
+
+    def test_schema_version_mismatch_blocks_execution(self):
+        learner = make_learner_id()
+        self._write_document(learner, schema_version=999)
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            self.engine.execute(learner, "pwd")
+
+    def test_learner_id_mismatch_rejected(self):
+        learner = make_learner_id()
+        self._write_document(learner, learner_id=make_learner_id())
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            self.engine.load_state(learner)
+
+    def test_invalid_learner_id_in_document_rejected(self):
+        learner = make_learner_id()
+        self._write_document(learner, learner_id="no-es-uuid")
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            self.engine.load_state(learner)
+
+    def test_interrupted_write_keeps_main_valid(self):
+        self.engine.execute(self.learner_id, "touch a.txt")
+        path = self.engine._learner_path(self.learner_id)
+        before = json.loads(path.read_text(encoding="utf-8"))
+
+        real_replace = linux_virtual_engine.os.replace
+
+        def failing_replace(src, dst):
+            if str(src).endswith(".tmp"):
+                raise OSError("interrupción simulada")
+            return real_replace(src, dst)
+
+        with mock.patch.object(linux_virtual_engine.os, "replace", side_effect=failing_replace):
+            result = self.engine.execute(self.learner_id, "touch b.txt")
+
+        self.assertFalse(result["ok"])
+        self.assertIn("Error de persistencia", result["error"])
+        after = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(after["filesystem"], before["filesystem"])
+        self.assertEqual(list(path.parent.glob("*.tmp")), [])
+        self.assertFalse((linux_virtual_engine.VIRTUAL_FS_DIR / f"{self.learner_id}.json.tmp").exists())
+
+    def test_non_mutating_command_reuses_serialization(self):
+        original = linux_virtual_engine.VirtualFilesystem.to_dict
+        calls = {"count": 0}
+
+        def counting(self):
+            calls["count"] += 1
+            return original(self)
+
+        with mock.patch.object(linux_virtual_engine.VirtualFilesystem, "to_dict", counting):
+            first = self.engine.execute(self.learner_id, "pwd")
+            second = self.engine.execute(self.learner_id, "pwd")
+
+        self.assertTrue(first["ok"])
+        self.assertTrue(second["ok"])
+        self.assertEqual(calls["count"], 1)
+
+    def test_non_mutating_preserves_cwd_and_history(self):
+        self.engine.execute(self.learner_id, "mkdir reportes")
+        self.engine.execute(self.learner_id, "cd reportes")
+        self.engine.execute(self.learner_id, "pwd")
+        self.engine.execute(self.learner_id, "ls")
+
+        data = json.loads(
+            (linux_virtual_engine.VIRTUAL_FS_DIR / f"{self.learner_id}.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            data["history"],
+            ["mkdir reportes", "cd reportes", "pwd", "ls"],
+        )
+        self.assertEqual(data["cwd"], "/terminal/reportes")
+
+        engine2 = linux_virtual_engine.VirtualLinuxEngine()
+        result = engine2.execute(self.learner_id, "pwd")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], "/terminal/reportes")
+
+
+class HardeningConcurrencyTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine.clear()
+
+    def test_lock_released_after_execution(self):
+        self.engine.execute(self.learner_id, "pwd")
+        self.assertEqual(self.engine._locks, {})
+
+    def test_concurrent_lock_creation_and_release(self):
+        errors = []
+
+        def worker(index):
+            try:
+                result = self.engine.execute(self.learner_id, f"touch f{index}.txt")
+                if not result["ok"]:
+                    errors.append(result.get("error"))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        threads = [threading.Thread(target=worker, args=(index,)) for index in range(40)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        self.assertFalse(errors, errors)
+        self.assertEqual(self.engine._locks, {})
+
+
+class HardeningParserTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine.clear()
+
+    def test_cd_without_arguments_uses_virtual_home(self):
+        self.engine.execute(self.learner_id, "mkdir reportes")
+        self.engine.execute(self.learner_id, "cd reportes")
+        result = self.engine.execute(self.learner_id, "cd")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["cwd"], linux_virtual_engine.VIRTUAL_HOME)
+        pwd = self.engine.execute(self.learner_id, "pwd")
+        self.assertEqual(pwd["output"], linux_virtual_engine.VIRTUAL_HOME)
+
+    def test_touch_does_not_create_parent_directories(self):
+        result = self.engine.execute(self.learner_id, "touch reportes/informe.txt")
+        self.assertFalse(result["ok"])
+        self.assertIsNotNone(result["error"])
+        listing = self.engine.execute(self.learner_id, "ls")
+        self.assertEqual(listing["output"], "")
+
+    def test_echo_quoted_redirect_is_literal(self):
+        result = self.engine.execute(self.learner_id, 'echo "a > b"')
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], "a > b")
+        result = self.engine.execute(self.learner_id, 'echo ">"')
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], ">")
+        listing = self.engine.execute(self.learner_id, "ls")
+        self.assertEqual(listing["output"], "")
+
+    def test_redirect_rejected_outside_echo(self):
+        result = self.engine.execute(self.learner_id, "touch a>b")
+        self.assertFalse(result["ok"])
+        self.assertIsNotNone(result["error"])
+        result = self.engine.execute(self.learner_id, "cat > x")
+        self.assertFalse(result["ok"])
+        self.assertIsNotNone(result["error"])
+
+    def test_double_redirect_rejected(self):
+        result = self.engine.execute(self.learner_id, 'echo "a" >> x')
+        self.assertFalse(result["ok"])
+        self.assertIsNotNone(result["error"])
+
+    def test_isolation_between_learners(self):
+        other = make_learner_id()
+        self.engine.execute(self.learner_id, "mkdir reportes")
+        result = self.engine.execute(other, "ls")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], "")
+
+
+class HardeningSharedConcurrencyTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine_a = linux_virtual_engine.VirtualLinuxEngine()
+        self.engine_b = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine_a.clear()
+        self.engine_b.clear()
+
+    def test_two_engines_same_learner_do_not_lose_updates(self):
+        errors = []
+
+        def worker(engine, index):
+            try:
+                result = engine.execute(self.learner_id, f"touch f{index}.txt")
+                if not result["ok"]:
+                    errors.append(result.get("error"))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        threads = []
+        for index in range(10):
+            threads.append(threading.Thread(target=worker, args=(self.engine_a, index)))
+            threads.append(threading.Thread(target=worker, args=(self.engine_b, index + 10)))
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        self.assertFalse(errors, errors)
+        listing = self.engine_a.execute(self.learner_id, "ls")
+        names = set(listing["output"].split())
+        self.assertEqual(len(names), 20)
+        self.assertEqual(linux_virtual_engine._SHARED_LOCKS, {})
+
+    def test_two_learners_are_independent(self):
+        other = make_learner_id()
+        errors = []
+
+        def worker(engine, learner, prefix):
+            try:
+                for index in range(5):
+                    result = engine.execute(learner, f"touch {prefix}{index}.txt")
+                    if not result["ok"]:
+                        errors.append(result.get("error"))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        threads = [
+            threading.Thread(target=worker, args=(self.engine_a, self.learner_id, "a")),
+            threading.Thread(target=worker, args=(self.engine_b, other, "b")),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        self.assertFalse(errors, errors)
+        first = set(self.engine_a.execute(self.learner_id, "ls")["output"].split())
+        second = set(self.engine_b.execute(other, "ls")["output"].split())
+        self.assertEqual(len(first), 5)
+        self.assertEqual(len(second), 5)
+        self.assertTrue(all(name.startswith("a") for name in first))
+        self.assertTrue(all(name.startswith("b") for name in second))
+
+    def test_clear_keeps_in_use_lock(self):
+        entry = linux_virtual_engine._acquire_shared_lock(self.learner_id)
+        entry.lock.acquire()
+        try:
+            self.engine_a.clear()
+            self.assertIs(linux_virtual_engine._SHARED_LOCKS.get(self.learner_id), entry)
+        finally:
+            entry.lock.release()
+            linux_virtual_engine._release_shared_lock(self.learner_id, entry)
+        self.assertEqual(linux_virtual_engine._SHARED_LOCKS, {})
+
+    def test_clear_concurrent_with_execute_keeps_state_consistent(self):
+        errors = []
+        stop = threading.Event()
+
+        def worker(engine, index):
+            try:
+                for iteration in range(10):
+                    result = engine.execute(self.learner_id, f"touch c{index}_{iteration}.txt")
+                    if not result["ok"]:
+                        errors.append(result.get("error"))
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        def clearer():
+            while not stop.is_set():
+                self.engine_a.clear()
+
+        threads = [threading.Thread(target=worker, args=(self.engine_a, 0)),
+                   threading.Thread(target=worker, args=(self.engine_b, 1))]
+        clear_thread = threading.Thread(target=clearer)
+        clear_thread.start()
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        stop.set()
+        clear_thread.join()
+
+        self.assertFalse(errors, errors)
+        listing = self.engine_a.execute(self.learner_id, "ls")
+        self.assertEqual(len(set(listing["output"].split())), 20)
+        self.assertEqual(linux_virtual_engine._SHARED_LOCKS, {})
+
+
+class HardeningRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+        self.path = linux_virtual_engine.VIRTUAL_FS_DIR / f"{self.learner_id}.json"
+        self.bak = self.path.with_suffix(self.path.suffix + ".bak")
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine.clear()
+
+    def _seed(self):
+        self.engine.execute(self.learner_id, "touch a.txt")
+        self.engine.execute(self.learner_id, "touch b.txt")
+        self.assertTrue(self.bak.exists())
+
+    def test_recovery_preserves_backup_for_second_recovery(self):
+        self._seed()
+        self.path.write_text("{corrupt 1", encoding="utf-8")
+        first = linux_virtual_engine.VirtualLinuxEngine()
+        result = first.execute(self.learner_id, "cat a.txt")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], "")
+        # El backup sigue siendo válido y recuperable.
+        self.assertEqual(json.loads(self.bak.read_text(encoding="utf-8"))["schema_version"],
+                         linux_virtual_engine.SCHEMA_VERSION)
+        self.path.write_text("{corrupt 2", encoding="utf-8")
+        second = linux_virtual_engine.VirtualLinuxEngine()
+        result = second.execute(self.learner_id, "cat a.txt")
+        self.assertTrue(result["ok"])
+        self.assertEqual(json.loads(self.bak.read_text(encoding="utf-8"))["schema_version"],
+                         linux_virtual_engine.SCHEMA_VERSION)
+
+    def test_backup_write_failure_keeps_main_and_previous_backup(self):
+        self._seed()
+        before_main = json.loads(self.path.read_text(encoding="utf-8"))
+        before_bak = json.loads(self.bak.read_text(encoding="utf-8"))
+        real_replace = linux_virtual_engine.os.replace
+
+        def failing_replace(src, dst):
+            if str(dst).endswith(".bak"):
+                raise OSError("fallo al actualizar backup")
+            return real_replace(src, dst)
+
+        with mock.patch.object(linux_virtual_engine.os, "replace", side_effect=failing_replace):
+            result = self.engine.execute(self.learner_id, "touch c.txt")
+
+        self.assertFalse(result["ok"])
+        self.assertIn("Error de persistencia", result["error"])
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), before_main)
+        self.assertEqual(json.loads(self.bak.read_text(encoding="utf-8")), before_bak)
+        self.assertEqual(list(self.path.parent.glob("*.tmp")), [])
+
+    def test_restore_failure_keeps_backup_valid(self):
+        self._seed()
+        self.path.write_text("{corrupt main", encoding="utf-8")
+        real_write = linux_virtual_engine.VirtualLinuxEngine._atomic_write
+
+        def failing_write(self, path, content, update_backup=True):
+            if not update_backup:
+                raise OSError("fallo al restaurar")
+            return real_write(self, path, content, update_backup)
+
+        with mock.patch.object(linux_virtual_engine.VirtualLinuxEngine, "_atomic_write", failing_write):
+            with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+                linux_virtual_engine.VirtualLinuxEngine().load_state(self.learner_id)
+
+        self.assertEqual(json.loads(self.bak.read_text(encoding="utf-8"))["schema_version"],
+                         linux_virtual_engine.SCHEMA_VERSION)
+        self.assertTrue(self.path.read_text(encoding="utf-8").startswith("{corrupt"))
+
+    def test_second_load_after_recovery_is_stable(self):
+        self._seed()
+        self.path.write_text("{corrupt", encoding="utf-8")
+        engine = linux_virtual_engine.VirtualLinuxEngine()
+        first = engine.load_state(self.learner_id)
+        second = engine.load_state(self.learner_id)
+        self.assertIsNotNone(first)
+        self.assertIsNotNone(second)
+        self.assertEqual(first[1].to_dict(), second[1].to_dict())
+
+    def test_permission_error_propagates_without_replacing_data(self):
+        self._seed()
+        before = self.path.read_bytes()
+        target = self.path
+        real_read = Path.read_text
+
+        def failing_read(path, *args, **kwargs):
+            if path == target:
+                raise PermissionError("acceso denegado")
+            return real_read(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "read_text", failing_read):
+            with self.assertRaises(PermissionError):
+                linux_virtual_engine.VirtualLinuxEngine().load_state(self.learner_id)
+
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_unicode_decode_error_triggers_recovery(self):
+        self._seed()
+        self.path.write_bytes(b"\xff\xfe\x00")
+        result = linux_virtual_engine.VirtualLinuxEngine().execute(self.learner_id, "pwd")
+        self.assertTrue(result["ok"])
+        json.loads(self.path.read_text(encoding="utf-8"))
+
+    def test_orphan_tmp_is_not_used_as_state(self):
+        self._seed()
+        before = json.loads(self.path.read_text(encoding="utf-8"))
+        orphan = self.path.with_name(self.path.name + ".orphan.tmp")
+        orphan.write_text('{"schema_version": 1, "learner_id": "%s"}' % self.learner_id,
+                          encoding="utf-8")
+        loaded = linux_virtual_engine.VirtualLinuxEngine().load_state(self.learner_id)
+        self.assertEqual(loaded[0].to_dict()["filesystem"], before["filesystem"]["filesystem"])
+        self.assertTrue(orphan.exists())
+
+
+class HardeningCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine_a = linux_virtual_engine.VirtualLinuxEngine()
+        self.engine_b = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine_a.clear()
+        self.engine_b.clear()
+
+    def test_external_change_survives_non_mutating_command(self):
+        self.engine_a.execute(self.learner_id, "touch base.txt")
+        self.engine_b.execute(self.learner_id, "touch externo.txt")
+        result = self.engine_a.execute(self.learner_id, "pwd")
+        self.assertTrue(result["ok"])
+        listing = self.engine_a.execute(self.learner_id, "ls")
+        self.assertEqual(set(listing["output"].split()), {"base.txt", "externo.txt"})
+
+    def test_cache_updated_after_recovery(self):
+        self.engine_a.execute(self.learner_id, "touch a.txt")
+        self.engine_a.execute(self.learner_id, "touch b.txt")
+        path = linux_virtual_engine.VIRTUAL_FS_DIR / f"{self.learner_id}.json"
+        path.write_text("{corrupt", encoding="utf-8")
+        recovered = linux_virtual_engine.VirtualLinuxEngine()
+        self.assertTrue(recovered.execute(self.learner_id, "pwd")["ok"])
+        # Una operación no mutante no debe revertir la recuperación.
+        self.assertTrue(self.engine_a.execute(self.learner_id, "pwd")["ok"])
+        listing = self.engine_a.execute(self.learner_id, "ls")
+        self.assertIn("a.txt", listing["output"].split())
+
+    def test_failed_save_does_not_update_cache(self):
+        self.engine_a.execute(self.learner_id, "touch a.txt")
+        real_replace = linux_virtual_engine.os.replace
+
+        def failing_replace(src, dst):
+            if str(src).endswith(".tmp") and not str(dst).endswith(".bak"):
+                raise OSError("fallo de escritura")
+            return real_replace(src, dst)
+
+        with mock.patch.object(linux_virtual_engine.os, "replace", side_effect=failing_replace):
+            result = self.engine_a.execute(self.learner_id, "touch b.txt")
+        self.assertFalse(result["ok"])
+
+        listing = self.engine_a.execute(self.learner_id, "ls")
+        self.assertEqual(set(listing["output"].split()), {"a.txt"})
+
+    def test_cache_is_bounded(self):
+        for index in range(linux_virtual_engine.MAX_CACHE_ENTRIES + 5):
+            learner = make_learner_id()
+            self.engine_a.execute(learner, "touch a.txt")
+        self.assertLessEqual(len(self.engine_a._fs_json), linux_virtual_engine.MAX_CACHE_ENTRIES)
+
+
+class HardeningValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine.clear()
+
+    def test_extra_args_after_redirect_rejected(self):
+        result = self.engine.execute(self.learner_id, "echo hola > archivo extra")
+        self.assertFalse(result["ok"])
+        self.assertIn("redirección", result["error"])
+        self.assertEqual(self.engine.execute(self.learner_id, "ls")["output"], "")
+
+    def test_total_nodes_mismatch_rejected(self):
+        filesystem = linux_virtual_engine.VirtualFilesystem(self.learner_id)
+        document = {
+            "schema_version": linux_virtual_engine.SCHEMA_VERSION,
+            "learner_id": self.learner_id,
+            "filesystem": filesystem.to_dict(),
+            "cwd": "/terminal",
+            "history": [],
+            "created_at": linux_virtual_engine._now_iso(),
+            "updated_at": linux_virtual_engine._now_iso(),
+        }
+        document["filesystem"]["total_nodes"] = 999
+        path = linux_virtual_engine.VIRTUAL_FS_DIR / f"{self.learner_id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(document), encoding="utf-8")
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            self.engine.load_state(self.learner_id)
+
+    def test_total_bytes_mismatch_rejected(self):
+        filesystem = linux_virtual_engine.VirtualFilesystem(self.learner_id)
+        document = {
+            "schema_version": linux_virtual_engine.SCHEMA_VERSION,
+            "learner_id": self.learner_id,
+            "filesystem": filesystem.to_dict(),
+            "cwd": "/terminal",
+            "history": [],
+            "created_at": linux_virtual_engine._now_iso(),
+            "updated_at": linux_virtual_engine._now_iso(),
+        }
+        document["filesystem"]["total_bytes"] = 12345
+        path = linux_virtual_engine.VIRTUAL_FS_DIR / f"{self.learner_id}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(document), encoding="utf-8")
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            self.engine.load_state(self.learner_id)
+
+    def test_touch_preserves_existing_content(self):
+        self.engine.execute(self.learner_id, 'echo "contenido" > f.txt')
+        result = self.engine.execute(self.learner_id, "touch f.txt")
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.engine.execute(self.learner_id, "cat f.txt")["output"], "contenido")
+        self.engine.execute(self.learner_id, "touch vacio.txt")
+        self.engine.execute(self.learner_id, "touch vacio.txt")
+        self.assertEqual(self.engine.execute(self.learner_id, "cat vacio.txt")["output"], "")
+
+    def test_load_rejects_excessive_node_count(self):
+        children = {}
+        for index in range(linux_virtual_engine.MAX_NODES + 1):
+            name = f"f{index}"
+            children[name] = {"name": name, "type": "file", "content": ""}
+        document = {
+            "learner_id": self.learner_id,
+            "filesystem": {
+                "name": "",
+                "type": "directory",
+                "children": {"terminal": {"name": "terminal", "type": "directory", "children": children}},
+            },
+            "cwd": "/terminal",
+        }
+        with self.assertRaises(linux_virtual_engine.VirtualLinuxError):
+            linux_virtual_engine.VirtualFilesystem.from_dict(document)
 
 
 if __name__ == "__main__":
