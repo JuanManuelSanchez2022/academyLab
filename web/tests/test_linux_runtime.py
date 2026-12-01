@@ -23,6 +23,7 @@ class LinuxRuntimeTests(unittest.TestCase):
             module[key]["id"]
             for module in course["modules"]
             for key in ("guided_practice", "independent_practice")
+            if module[key]["type"] == "linux_command"
         }
         self.assertEqual(content_ids, linux_runtime.exercise_ids())
 

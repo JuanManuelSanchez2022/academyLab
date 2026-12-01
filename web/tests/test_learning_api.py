@@ -16,6 +16,9 @@ WEB_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WEB_DIR))
 
 import platform_server
+import learning_service
+import linux_virtual_adapter
+import linux_virtual_engine
 import progress_store
 
 
@@ -24,6 +27,8 @@ class LearningApiSecurityTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.original_database = progress_store.DATABASE
         self.original_port = platform_server.PORT
+        self.original_fs_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
         progress_store.DATABASE = Path(self.temp_dir.name) / "progress.sqlite3"
         progress_store.initialize()
         self._start_server()
@@ -46,6 +51,7 @@ class LearningApiSecurityTests(unittest.TestCase):
     def tearDown(self):
         self._stop_server()
         platform_server.PORT = self.original_port
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_fs_dir
         progress_store.DATABASE = self.original_database
         self.temp_dir.cleanup()
 
@@ -171,6 +177,135 @@ class LearningApiSecurityTests(unittest.TestCase):
         _, restored, _ = self._request(self.client_a, "/api/learning/progress")
         self.assertEqual(len(restored["progress"]["attempts"]), 1)
         self.assertEqual(restored["progress"]["attempts"][0]["attempt_number"], 1)
+
+
+    def test_cors_preflight_allows_learning_submit_exercise(self):
+        request = Request(f"{self.origin}/api/learning/submit-exercise", method="OPTIONS")
+        request.add_header("Origin", self.origin)
+        request.add_header("Access-Control-Request-Method", "POST")
+        with self.client_a.open(request, timeout=3) as response:
+            self.assertEqual(response.status, 204)
+            self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), self.origin)
+
+    def test_cors_preflight_rejects_unknown_origin(self):
+        request = Request(f"{self.origin}/api/learning/submit-exercise", method="OPTIONS")
+        request.add_header("Origin", "http://evil.example")
+        request.add_header("Access-Control-Request-Method", "POST")
+        try:
+            self.client_a.open(request, timeout=3)
+            self.fail("expected HTTPError")
+        except HTTPError as error:
+            self.assertEqual(error.code, 403)
+
+    def test_cors_preflight_allows_learning_terminal(self):
+        request = Request(f"{self.origin}/api/learning/terminal", method="OPTIONS")
+        request.add_header("Origin", self.origin)
+        request.add_header("Access-Control-Request-Method", "POST")
+        with self.client_a.open(request, timeout=3) as response:
+            self.assertEqual(response.status, 204)
+            self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), self.origin)
+
+    def test_cors_preflight_allows_learning_validate_terminal_exercise(self):
+        request = Request(f"{self.origin}/api/learning/validate-terminal-exercise", method="OPTIONS")
+        request.add_header("Origin", self.origin)
+        request.add_header("Access-Control-Request-Method", "POST")
+        with self.client_a.open(request, timeout=3) as response:
+            self.assertEqual(response.status, 204)
+
+    def test_terminal_command_requires_session(self):
+        status, payload, _ = self._post(
+            self.client_a,
+            "/api/learning/terminal",
+            {"course_id": "linux", "command": "pwd"},
+            include_origin=True,
+        )
+        self.assertEqual(status, 401)
+
+    def test_terminal_status_requires_session(self):
+        try:
+            self._request(self.client_a, "/api/learning/terminal-status")
+            self.fail("expected HTTPError")
+        except HTTPError as error:
+            self.assertEqual(error.code, 401)
+
+    def _start_linux(self, client):
+        self._request(client, "/api/learning/session")
+        status, _, _ = self._post(
+            client, "/api/learning/start-course", {"course_id": "linux"}
+        )
+        self.assertEqual(status, 200)
+
+    def test_terminal_uses_session_learner_and_ignores_payload_filesystem(self):
+        self._start_linux(self.client_a)
+        other = str(uuid.uuid4())
+        status, payload, _ = self._post(
+            self.client_a,
+            "/api/learning/terminal",
+            {
+                "course_id": "linux",
+                "command": "mkdir api_a",
+                "learner_id": other,
+                "filesystem_learner_id": other,
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["result"]["ok"])
+
+        status, listed, _ = self._post(
+            self.client_a, "/api/learning/terminal", {"course_id": "linux", "command": "ls"}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(listed["result"]["output"], "api_a")
+
+        self._start_linux(self.client_b)
+        status, other_listed, _ = self._post(
+            self.client_b, "/api/learning/terminal", {"course_id": "linux", "command": "ls"}
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(other_listed["result"]["output"], "")
+
+    def test_terminal_validation_failure_is_not_success(self):
+        self._start_linux(self.client_a)
+        course = next(
+            item for item in learning_service.content()["courses"] if item["id"] == "linux"
+        )
+        all_modules = {item["id"] for item in course["modules"]}
+        with mock.patch.object(
+            progress_store, "completed_module_ids", return_value=all_modules
+        ):
+            status, payload, _ = self._post(
+                self.client_a,
+                "/api/learning/validate-terminal-exercise",
+                {
+                    "course_id": "linux",
+                    "module_id": "linux-terminal-pilot",
+                    "exercise_id": "linux-terminal-pilot-guided",
+                },
+            )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertFalse(payload["result"]["passed"])
+
+    def test_terminal_persistence_failure_is_not_success(self):
+        self._start_linux(self.client_a)
+        failure = {
+            "ok": False,
+            "output": "",
+            "error": "No se pudo guardar el estado de la terminal virtual.",
+            "exit_code": 1,
+            "cwd": "/terminal",
+        }
+        with mock.patch.object(
+            linux_virtual_adapter, "execute_command", return_value=failure
+        ):
+            status, payload, _ = self._post(
+                self.client_a,
+                "/api/learning/terminal",
+                {"course_id": "linux", "command": "touch a.txt"},
+            )
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertFalse(payload["result"]["ok"])
 
 
 if __name__ == "__main__":

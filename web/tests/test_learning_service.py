@@ -11,6 +11,9 @@ WEB_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(WEB_DIR))
 
 import learning_service
+import linux_runtime
+import linux_virtual_adapter
+import linux_virtual_engine
 import progress_store
 
 
@@ -20,11 +23,14 @@ class LearningServiceTests(unittest.TestCase):
         self.original_database = progress_store.DATABASE
         progress_store.DATABASE = Path(self.temp_dir.name) / "progress.sqlite3"
         progress_store.initialize()
+        self.original_fs_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
         learning_service.validate_catalog()
         self.learner_id = str(uuid.uuid4())
 
     def tearDown(self):
         progress_store.DATABASE = self.original_database
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_fs_dir
         self.temp_dir.cleanup()
 
     def course_module(self, course_id):
@@ -45,6 +51,8 @@ class LearningServiceTests(unittest.TestCase):
         return answers
 
     def submit_correct_exercise(self, learner_id, course, module, exercise):
+        if exercise["type"] == "linux_terminal":
+            return
         payload = {
             "learner_id": learner_id,
             "course_id": course["id"],
@@ -80,8 +88,42 @@ class LearningServiceTests(unittest.TestCase):
             item for item in learning_service.content()["courses"]
             if item["id"] == course_id
         )
+        available = {
+            "available": True,
+            "distribution": "Ubuntu-24.04",
+            "wsl_version": 2,
+            "kernel": "test-kernel",
+            "home": "/home/juan",
+        }
         learning_service.start_course(learner_id, course_id)
         for module in course["modules"]:
+            is_terminal_module = any(
+                module[key]["type"] == "linux_terminal"
+                for key in ("guided_practice", "independent_practice")
+            )
+            if is_terminal_module:
+                # La terminal educativa usa el motor virtual: se crea el estado
+                # real que la validación comprueba, sin WSL ni subprocess.
+                linux_virtual_adapter.execute_command(learner_id, "mkdir reportes")
+                linux_virtual_adapter.execute_command(learner_id, "cd reportes")
+                linux_virtual_adapter.execute_command(learner_id, "touch informe.txt")
+                linux_virtual_adapter.execute_command(learner_id, "echo evidencia > informe.txt")
+                for key in ("guided_practice", "independent_practice"):
+                    learning_service.validate_terminal_exercise({
+                        "learner_id": learner_id,
+                        "course_id": course_id,
+                        "module_id": module["id"],
+                        "exercise_id": module[key]["id"],
+                    })
+                result = learning_service.submit_assessment({
+                    "learner_id": learner_id,
+                    "course_id": course_id,
+                    "module_id": module["id"],
+                    "assessment_id": module["assessment"]["id"],
+                    "answers": self.assessment_answers(module),
+                })
+                self.assertTrue(result["passed"])
+                continue
             for key in ("guided_practice", "independent_practice"):
                 self.submit_correct_exercise(learner_id, course, module, module[key])
             result = learning_service.submit_assessment({
@@ -564,7 +606,7 @@ class LearningServiceTests(unittest.TestCase):
         self.assertIsNone(course_progress["blocked_reason"])
         self.assertEqual(
             len([item for item in progress["modules"] if item["course_id"] == "linux" and item["status"] == "completed"]),
-            9,
+            10,
         )
         self.assertIn(
             "linux-basic-operations",
@@ -572,7 +614,7 @@ class LearningServiceTests(unittest.TestCase):
         )
         self.assertEqual(
             len([item for item in progress["attempts"] if item["course_id"] == "linux" and item["activity_type"] == "exercise"]),
-            18,
+            20,
         )
 
 
@@ -721,6 +763,183 @@ class LearningServiceTests(unittest.TestCase):
 
         progress = progress_store.get_progress(self.learner_id)
         self.assertFalse(progress["attempts"])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+
+class LinuxCourseDecouplingTests(unittest.TestCase):
+    def test_get_course_linux_does_not_check_wsl_status(self):
+        with mock.patch.object(
+            learning_service.linux_runtime, "status", return_value={"available": False, "reason": "stopped"}
+        ) as status_mock, mock.patch.object(
+            learning_service.linux_runtime, "_check_status"
+        ) as check_mock, mock.patch.object(
+            learning_service.linux_runtime, "_invoke_wsl"
+        ) as invoke_mock:
+            course = learning_service.get_course("linux")
+            self.assertTrue(course.get("modules"))
+            self.assertFalse(course["environment_status"]["available"])
+            self.assertEqual(course["availability"], "pending_environment")
+            check_mock.assert_not_called()
+            invoke_mock.assert_not_called()
+            status_mock.assert_called_once()
+
+
+class LinuxTerminalTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_database = progress_store.DATABASE
+        progress_store.DATABASE = Path(self.temp_dir.name) / "progress.sqlite3"
+        progress_store.initialize()
+        self.original_fs_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+        learning_service.validate_catalog()
+        self.learner_id = str(uuid.uuid4())
+
+    def tearDown(self):
+        progress_store.DATABASE = self.original_database
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_fs_dir
+        self.temp_dir.cleanup()
+
+    def _start_linux_course(self):
+        course = next(
+            item for item in learning_service.content()["courses"]
+            if item["id"] == "linux"
+        )
+        learning_service.start_course(self.learner_id, course["id"])
+        return course
+
+    def _terminal_module(self, course):
+        return next(m for m in course["modules"] if m["id"] == "linux-terminal-pilot")
+
+    def test_submit_terminal_command_requires_linux_course(self):
+        course = next(
+            item for item in learning_service.content()["courses"]
+            if item["id"] == "sql"
+        )
+        available = {
+            "available": True,
+            "distribution": "Ubuntu-24.04",
+            "wsl_version": 2,
+            "kernel": "test-kernel",
+            "home": "/home/juan",
+        }
+        with mock.patch.object(
+            learning_service.linux_runtime, "status", return_value=available
+        ):
+            with self.assertRaises(ValueError):
+                learning_service.submit_terminal_command({
+                    "learner_id": self.learner_id,
+                    "course_id": course["id"],
+                    "command": "pwd",
+                })
+
+    def test_submit_terminal_command_works_without_ubuntu(self):
+        course = self._start_linux_course()
+        with (
+            mock.patch.object(linux_runtime, "status", side_effect=AssertionError("WSL")),
+            mock.patch.object(linux_runtime, "_wsl_command", side_effect=AssertionError("WSL")),
+            mock.patch.object(linux_runtime.subprocess, "run", side_effect=AssertionError("subprocess")),
+        ):
+            result = learning_service.submit_terminal_command({
+                "learner_id": self.learner_id,
+                "course_id": course["id"],
+                "command": "pwd",
+            })
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["output"], "/terminal")
+
+    def test_submit_terminal_command_requires_enrollment(self):
+        course = next(
+            item for item in learning_service.content()["courses"]
+            if item["id"] == "linux"
+        )
+        available = {
+            "available": True,
+            "distribution": "Ubuntu-24.04",
+            "wsl_version": 2,
+            "kernel": "test-kernel",
+            "home": "/home/juan",
+        }
+        with mock.patch.object(
+            learning_service.linux_runtime, "status", return_value=available
+        ):
+            with self.assertRaises(progress_store.LearningAccessError):
+                learning_service.submit_terminal_command({
+                    "learner_id": self.learner_id,
+                    "course_id": course["id"],
+                    "command": "pwd",
+                })
+
+    def test_submit_terminal_command_executes_when_enrolled(self):
+        course = self._start_linux_course()
+        module = self._terminal_module(course)
+        self.assertEqual(module["guided_practice"]["type"], "linux_terminal")
+        with (
+            mock.patch.object(linux_runtime, "status", side_effect=AssertionError("WSL")),
+        ):
+            result = learning_service.submit_terminal_command({
+                "learner_id": self.learner_id,
+                "course_id": "linux",
+                "command": "pwd",
+            })
+        self.assertTrue(result["ok"])
+        self.assertIsNone(result["error"])
+        self.assertEqual(result["cwd"], "/terminal")
+
+    def test_validate_terminal_exercise_passes_when_workspace_has_files(self):
+        course = self._start_linux_course()
+        module = self._terminal_module(course)
+        exercise = module["guided_practice"]
+        linux_virtual_adapter.execute_command(self.learner_id, "mkdir reportes")
+        linux_virtual_adapter.execute_command(self.learner_id, "cd reportes")
+        linux_virtual_adapter.execute_command(self.learner_id, "touch informe.txt")
+        previous_module_ids = [
+            m["id"] for m in course["modules"] if m["id"] != "linux-terminal-pilot"
+        ]
+        with (
+            mock.patch.object(linux_runtime, "status", side_effect=AssertionError("WSL")),
+            mock.patch.object(linux_runtime, "_wsl_command", side_effect=AssertionError("WSL")),
+            mock.patch.object(
+                progress_store, "completed_module_ids",
+                return_value=set(previous_module_ids),
+            ),
+        ):
+            result = learning_service.validate_terminal_exercise({
+                "learner_id": self.learner_id,
+                "course_id": "linux",
+                "module_id": module["id"],
+                "exercise_id": exercise["id"],
+            })
+        self.assertTrue(result["passed"])
+        self.assertIn("aprobado", result["feedback"])
+
+    def test_validate_terminal_exercise_fails_when_workspace_missing_files(self):
+        course = self._start_linux_course()
+        module = self._terminal_module(course)
+        exercise = module["guided_practice"]
+        previous_module_ids = [
+            m["id"] for m in course["modules"] if m["id"] != "linux-terminal-pilot"
+        ]
+        with (
+            mock.patch.object(linux_runtime, "status", side_effect=AssertionError("WSL")),
+            mock.patch.object(linux_runtime, "_wsl_command", side_effect=AssertionError("WSL")),
+            mock.patch.object(
+                progress_store, "completed_module_ids",
+                return_value=set(previous_module_ids),
+            ),
+        ):
+            result = learning_service.validate_terminal_exercise({
+                "learner_id": self.learner_id,
+                "course_id": "linux",
+                "module_id": module["id"],
+                "exercise_id": exercise["id"],
+            })
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["review_recommendations"][0], module["title"])
 
 
 if __name__ == "__main__":

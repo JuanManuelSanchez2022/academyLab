@@ -686,3 +686,114 @@ main {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }
+
+/* Terminal interactiva */
+.terminal-section { margin-bottom: 26px; }
+.terminal-card {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #080f1b;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.terminal-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #0d1726;
+}
+.terminal-prompt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.terminal-dot--red { background: #ff5f56; box-shadow: 0 0 8px rgba(255, 95, 86, 0.4); }
+.terminal-dot--yellow { background: #ffbd2e; box-shadow: 0 0 8px rgba(255, 189, 46, 0.4); }
+.terminal-dot--green { background: #27c93f; box-shadow: 0 0 8px rgba(39, 201, 63, 0.4); }
+.terminal-title {
+  margin: 0;
+  flex: 1;
+  color: var(--muted);
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.terminal-cwd {
+  color: var(--accent);
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+.terminal-body {
+  padding: 14px;
+  overflow-y: auto;
+  max-height: 300px;
+}
+.terminal-output {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.terminal-line {
+  color: var(--muted);
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+}
+.terminal-line--user { color: var(--accent); }
+.terminal-line--output { color: var(--text); }
+.terminal-line--error { color: #ff9a9a; }
+.terminal-line--success { color: var(--success); }
+.terminal-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: #080f1b;
+}
+.terminal-prompt {
+  color: var(--muted);
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+.terminal-cwd-prompt {
+  color: var(--accent);
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+.terminal-prompt-symbol {
+  color: var(--text);
+  font-family: Consolas, monospace;
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+#terminal-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  padding: 0;
+}
+#terminal-input::placeholder { color: var(--faint); }
+.terminal-controls {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: #0d1726;
+}
+.activity-card--terminal { display: contents; }

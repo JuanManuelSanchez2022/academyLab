@@ -455,6 +455,72 @@
         ],
         "review_topics": {"lew1": "Variable HOME", "lew2": "Variable PATH", "lew3": "Manejo seguro del entorno", "lew4": "Correlación temporal", "lew5": "Evidencia frente a hipótesis"}
       }
+    },
+    {
+      "id": "linux-terminal-pilot",
+      "title": "Terminal interactiva: navegación y archivos",
+      "objective": "Usar una terminal real de Ubuntu para navegar por el sistema de archivos, crear directorios y archivos, y verificar el resultado mediante evidencias comprobables.",
+      "concepts": ["Terminal interactiva", "Prompt de comandos", "Directorio de trabajo", "Creación de directorios y archivos", "Verificación de evidencias"],
+      "explanation": [
+        "La terminal interactiva te permite escribir comandos directamente en Ubuntu y ver su salida en tiempo real.",
+        "Cada comando se ejecuta dentro de tu espacio aislado del curso. No puedes acceder a archivos de Windows ni salir del directorio asignado.",
+        "Escribe un comando, presiona Enter y observa el resultado. El historial se conserva para que puedas revisar lo que hiciste.",
+        "Cuando hayas completado todas las tareas, presiona \"Validar ejercicio\" para que el sistema compruebe el estado real del workspace."
+      ],
+      "worked_example": {
+        "title": "Navegar y crear un archivo",
+        "steps": [
+          "Ejecutar pwd para conocer el directorio actual.",
+          "Ejecutar mkdir reportes para crear un directorio.",
+          "Ejecutar cd reportes para entrar al directorio.",
+          "Ejecutar touch informe.txt para crear un archivo.",
+          "Ejecutar ls -l para confirmar que el archivo existe."
+        ],
+        "code": "pwd\nmkdir reportes\ncd reportes\ntouch informe.txt\nls -l",
+        "result": "El directorio reportes existe dentro del workspace y contiene el archivo informe.txt."
+      },
+      "guided_practice": {
+        "id": "linux-terminal-pilot-guided",
+        "type": "linux_terminal",
+        "title": "Práctica guiada: terminal interactiva",
+        "instructions": "Escribe cada comando en la terminal y observa la salida. Completa las seis tareas en orden.",
+        "prompt": "1. Identifica el directorio actual. 2. Lista su contenido. 3. Crea el directorio reportes. 4. Entra a reportes. 5. Crea informe.txt. 6. Confirma que el archivo existe.",
+        "commands": ["pwd", "ls", "mkdir reportes", "cd reportes", "touch informe.txt", "ls -l"],
+        "validation": [
+          {"type": "directory", "path": "reportes", "not_empty": true},
+          {"type": "file", "path": "reportes/informe.txt"}
+        ]
+      },
+      "independent_practice": {
+        "id": "linux-terminal-pilot-independent",
+        "type": "linux_terminal",
+        "title": "Práctica independiente: verificar evidencias",
+        "instructions": "Usa la terminal para confirmar que el directorio reportes y el archivo informe.txt existen en tu workspace.",
+        "prompt": "Verifica que reportes/ existe y contiene informe.txt. Puedes usar pwd, ls y test para comprobarlo.",
+        "commands": ["pwd", "ls", "test -d reportes", "test -f reportes/informe.txt"],
+        "validation": [
+          {"type": "directory", "path": "reportes", "not_empty": true},
+          {"type": "file", "path": "reportes/informe.txt", "not_empty": true}
+        ]
+      },
+      "verification": "El sistema comprueba el estado real del workspace en Ubuntu: que el directorio reportes existe y que contiene el archivo informe.txt. No basta con escribir los comandos; el resultado debe ser verificable.",
+      "common_errors": [
+        {"error": "Escribir los comandos sin ejecutarlos en la terminal.", "cause": "La validación revisa el estado real del sistema de archivos, no el historial de escritura.", "recovery": "Ejecuta cada comando en la terminal y confirma su salida antes de validar."},
+        {"error": "Crear informe.txt fuera del directorio reportes.", "cause": "Si no ejecutaste cd reportes antes de touch, el archivo se creó en el lugar equivocado.", "recovery": "Ejecuta pwd para confirmar tu ubicación y vuelve a crear el archivo dentro de reportes."},
+        {"error": "Intentar validar antes de completar todas las tareas.", "cause": "El validador requiere tanto el directorio como el archivo.", "recovery": "Completa las seis tareas antes de presionar Validar ejercicio."}
+      ],
+      "assessment": {
+        "id": "linux-terminal-pilot-assessment",
+        "type": "conceptual",
+        "questions": [
+          {"id": "tp1", "prompt": "¿Qué informa el comando pwd?", "options": [{"id": "cwd", "label": "El directorio de trabajo actual"}, {"id": "home", "label": "Siempre la carpeta HOME"}, {"id": "root", "label": "El usuario raíz"}], "correct_option": "cwd", "feedback_by_option": {"cwd": "Correcto: pwd imprime la ruta del directorio actual.", "home": "HOME es una variable de entorno; pwd muestra dónde estás ahora.", "root": "pwd no muestra el usuario, muestra una ruta."}},
+          {"id": "tp2", "prompt": "¿Qué hace mkdir reportes?", "options": [{"id": "create-dir", "label": "Crea un directorio llamado reportes"}, {"id": "create-file", "label": "Crea un archivo llamado reportes"}, {"id": "delete", "label": "Elimina el directorio reportes"}], "correct_option": "create-dir", "feedback_by_option": {"create-dir": "Correcto: mkdir crea directorios.", "create-file": "touch crea archivos; mkdir crea directorios.", "delete": "rm elimina; mkdir crea."}},
+          {"id": "tp3", "prompt": "¿Qué hace cd reportes?", "options": [{"id": "change", "label": "Cambia el directorio de trabajo a reportes"}, {"id": "copy", "label": "Copia el contenido de reportes"}, {"id": "delete", "label": "Elimina el directorio reportes"}], "correct_option": "change", "feedback_by_option": {"change": "Correcto: cd cambia el directorio actual.", "copy": "cp copia archivos; cd solo cambia ubicación.", "delete": "rm elimina; cd no borra nada."}},
+          {"id": "tp4", "prompt": "¿Qué hace touch informe.txt?", "options": [{"id": "create", "label": "Crea un archivo vacío llamado informe.txt"}, {"id": "read", "label": "Lee el contenido de informe.txt"}, {"id": "delete", "label": "Elimina informe.txt"}], "correct_option": "create", "feedback_by_option": {"create": "Correcto: touch crea un archivo vacío o actualiza su fecha.", "read": "cat lee el contenido de un archivo.", "delete": "rm elimina archivos."}},
+          {"id": "tp5", "prompt": "¿Por qué la validación comprueba el estado real del workspace en lugar de confiar en los comandos escritos?", "options": [{"id": "evidence", "label": "Porque solo el estado real del sistema de archivos es evidencia verificable"}, {"id": "speed", "label": "Porque es más rápido revisar comandos"}, {"id": "simplicity", "label": "Porque los comandos siempre son correctos"}], "correct_option": "evidence", "feedback_by_option": {"evidence": "Correcto: escribir un comando no garantiza que se ejecutó correctamente; el estado real es la evidencia.", "speed": "La velocidad no reemplaza la verificación real.", "simplicity": "Los comandos pueden escribirse pero no ejecutarse o fallar silenciosamente."}}
+        ],
+        "review_topics": {"tp1": "Directorio de trabajo con pwd", "tp2": "Crear directorios con mkdir", "tp3": "Navegar con cd", "tp4": "Crear archivos con touch", "tp5": "Evidencia verificable frente a comandos escritos"}
+      }
     }
   ]
 }

@@ -489,7 +489,13 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, {"ok": False, "error": "Solo se permiten solicitudes locales."})
             return
         origin = self._origin({PORT, LAB_PORT})
-        if origin is False or urlparse(self.path).path not in {"/api/lab/heartbeat", "/api/lab/leave"}:
+        if origin is False or urlparse(self.path).path not in {
+            "/api/lab/heartbeat",
+            "/api/lab/leave",
+            "/api/learning/submit-exercise",
+            "/api/learning/terminal",
+            "/api/learning/validate-terminal-exercise",
+        }:
             self._send(403, {"ok": False, "error": "Origen no permitido."})
             return
         self.send_response(204)
@@ -582,6 +588,14 @@ class Handler(BaseHTTPRequestHandler):
                 "environment": learning_service.linux_environment_status(),
             })
             return
+        if path == "/api/learning/terminal-status":
+            learner_id, _ = self._learner_session()
+            if not learner_id:
+                self._send(401, {"ok": False, "error": "Inicia el perfil local antes de usar la terminal."})
+                return
+            cwd = learning_service.get_terminal_cwd(learner_id)
+            self._send(200, {"ok": True, "cwd": cwd})
+            return
         if path == "/api/learning/progress":
             learner_id, _ = self._learner_session()
             if not learner_id:
@@ -641,6 +655,10 @@ class Handler(BaseHTTPRequestHandler):
                     result = learning_service.submit_assessment(payload)
                 elif path == "/api/learning/submit-project":
                     result = learning_service.submit_project(payload)
+                elif path == "/api/learning/terminal":
+                    result = learning_service.submit_terminal_command(payload)
+                elif path == "/api/learning/validate-terminal-exercise":
+                    result = learning_service.validate_terminal_exercise(payload)
                 else:
                     self._send(404, {"ok": False, "error": "Ruta de aprendizaje no encontrada."})
                     return

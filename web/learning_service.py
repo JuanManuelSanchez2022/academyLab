@@ -12,6 +12,7 @@ from pathlib import Path
 
 import progress_store
 import linux_runtime
+import linux_virtual_adapter
 
 
 WEB_DIR = Path(__file__).resolve().parent
@@ -154,9 +155,9 @@ def _assert_basic_prerequisites(learner_id, course_id):
         )
 
 
-def _assert_module_access(learner_id, course, module, activity_type):
+def _assert_module_access(learner_id, course, module, activity_type, require_environment=True):
     _assert_basic_prerequisites(learner_id, course["id"])
-    if course["id"] == "linux":
+    if course["id"] == "linux" and require_environment:
         environment = linux_runtime.status()
         if not environment.get("available"):
             raise progress_store.LearningAccessError(
@@ -310,6 +311,64 @@ def start_course(learner_id, course_id):
 
 def get_progress(learner_id):
     return progress_store.get_progress(_uuid(learner_id))
+
+
+def get_terminal_cwd(learner_id):
+    learner_id = _uuid(learner_id)
+    return linux_virtual_adapter.current_cwd(learner_id)
+
+
+def submit_terminal_command(payload):
+    learner_id = _uuid(payload.get("learner_id"))
+    course_id = payload.get("course_id")
+    if course_id != "linux":
+        raise ValueError("La terminal interactiva solo está disponible para el curso Linux.")
+    if not progress_store.course_is_enrolled(learner_id, course_id):
+        raise progress_store.LearningAccessError("Inicia el curso antes de usar la terminal.")
+    command = payload.get("command")
+    if not isinstance(command, str) or not command.strip():
+        raise ValueError("El comando no puede estar vacío.")
+    # La terminal educativa usa el motor virtual: no ejecuta Bash, subprocess ni WSL.
+    return linux_virtual_adapter.execute_command(learner_id, command)
+
+
+def validate_terminal_exercise(payload):
+    learner_id = _uuid(payload.get("learner_id"))
+    course_id = payload.get("course_id")
+    module_id = payload.get("module_id")
+    exercise_id = payload.get("exercise_id")
+    if course_id != "linux":
+        raise ValueError("El ejercicio de terminal solo está disponible para el curso Linux.")
+    course = _find_course(course_id)
+    module = _find_module(course, module_id)
+    _assert_module_access(learner_id, course, module, "exercise", require_environment=False)
+    exercise = _exercise(module, exercise_id)
+    if exercise["type"] != "linux_terminal":
+        raise ValueError("El ejercicio solicitado no es de terminal.")
+    correct, feedback, execution_result = linux_virtual_adapter.evaluate_exercise(
+        learner_id, exercise
+    )
+    result = {
+        "exercise_id": exercise["id"],
+        "feedback": feedback,
+        "execution_result": execution_result,
+        "review_recommendations": [] if correct else [module["title"]],
+    }
+    return _record_result(
+        learner_id,
+        course,
+        module,
+        exercise["id"],
+        "exercise",
+        100 if correct else 0,
+        correct,
+        "passed" if correct else "needs_review",
+        {"exercise_id": exercise["id"]},
+        result,
+        exercise_id=exercise["id"],
+        evidence_kind="terminal_exercise_result",
+        evidence_summary=f"Ejercicio terminal {exercise['id']}: {'aprobado' if correct else 'requiere repaso'}",
+    )
 
 
 def _safe_text(value, field, limit=MAX_TEXT_LENGTH):
@@ -495,15 +554,22 @@ def _module_metadata(course, module):
         module["guided_practice"]["id"],
         module["independent_practice"]["id"],
     ]
+    terminal_module = course["id"] == "linux" and all(
+        module[key]["type"] == "linux_terminal"
+        for key in ("guided_practice", "independent_practice")
+    )
+    if terminal_module:
+        # La terminal educativa usa el motor virtual: no requiere Ubuntu/WSL.
+        environment_required = False
+    elif course["id"] == "linux":
+        environment_required = not linux_runtime.status().get("available")
+    else:
+        environment_required = course.get("environment_required", False)
     return {
         "required_exercise_ids": exercises,
         "assessment_id": module["assessment"]["id"],
         "module_ids": [item["id"] for item in course["modules"]],
-        "environment_required": (
-            not linux_runtime.status().get("available")
-            if course["id"] == "linux"
-            else course.get("environment_required", False)
-        ),
+        "environment_required": environment_required,
         "competency_id": course["competency_id"],
     }
 
@@ -556,8 +622,14 @@ def submit_exercise(payload):
     learner_id = _uuid(payload.get("learner_id"))
     course = _find_course(payload.get("course_id"))
     module = _find_module(course, payload.get("module_id"))
-    _assert_module_access(learner_id, course, module, "exercise")
     exercise = _exercise(module, payload.get("exercise_id"))
+    _assert_module_access(
+        learner_id,
+        course,
+        module,
+        "exercise",
+        require_environment=exercise["type"] != "linux_terminal",
+    )
     answer_payload = {}
     execution_result = None
 
@@ -623,6 +695,11 @@ def submit_exercise(payload):
                 "exercise_id": exercise["id"],
                 "commands": execution_result.get("commands", []),
             }
+        elif exercise["type"] == "linux_terminal":
+            correct, feedback, execution_result = linux_virtual_adapter.evaluate_exercise(
+                learner_id, exercise
+            )
+            answer_payload = {"exercise_id": exercise["id"]}
         else:
             raise ValueError("Tipo de ejercicio no permitido.")
     except ValueError as exc:
@@ -990,10 +1067,23 @@ def validate_catalog():
                         or any(not isinstance(command, str) or not command for command in exercise["commands"])
                     ):
                         raise ValueError(f"El ejercicio Linux {exercise['id']} no está permitido o no tiene comandos documentados.")
+                elif exercise["type"] == "linux_terminal":
+                    if (
+                        course["id"] != "linux"
+                        or not exercise.get("commands")
+                        or not isinstance(exercise["commands"], list)
+                        or any(not isinstance(command, str) or not command for command in exercise["commands"])
+                    ):
+                        raise ValueError(f"El ejercicio de terminal {exercise['id']} no es válido.")
                 elif exercise["type"] not in {"sql_query", "python_result"}:
                     raise ValueError(f"El ejercicio {exercise['id']} tiene un tipo no permitido.")
+    basic_module_ids = {
+        module["id"] for course in learning["courses"] for module in course["modules"]
+    }
     catalog_assessment_ids = {
-        item["id"] for item in source["evaluations"] if item.get("type") != "project"
+        item["id"]
+        for item in source["evaluations"]
+        if item.get("type") != "project" and item.get("module_id") in basic_module_ids
     }
     if course_assessment_ids != catalog_assessment_ids:
         raise ValueError("Las evaluaciones del contenido y del catálogo no coinciden.")

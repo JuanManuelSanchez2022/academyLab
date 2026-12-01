@@ -54,6 +54,30 @@
       <p class="empty">Cargando contenido educativo...</p>
     </section>
 
+    <section id="terminal-section" class="terminal-section" hidden aria-label="Terminal interactiva Linux">
+      <div class="terminal-card">
+        <div class="terminal-header">
+          <span class="terminal-prompt-dot terminal-dot--red"></span>
+          <span class="terminal-prompt-dot terminal-dot--yellow"></span>
+          <span class="terminal-prompt-dot terminal-dot--green"></span>
+          <span class="terminal-title">ubuntu@academy:~$</span>
+          <span class="terminal-cwd" id="terminal-cwd-display">~</span>
+        </div>
+        <div class="terminal-body">
+          <div class="terminal-output" id="terminal-output" aria-live="polite"></div>
+        </div>
+        <div class="terminal-input-row">
+          <span class="terminal-prompt">ubuntu@academy:</span><span class="terminal-cwd-prompt" id="terminal-cwd-prompt">~</span><span class="terminal-prompt-symbol">$</span>
+          <input type="text" id="terminal-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Escribe un comando y presiona Enter...">
+        </div>
+        <div class="terminal-controls">
+          <button class="button button--primary" id="terminal-clear-btn">Limpiar pantalla</button>
+          <button class="button button--primary" id="terminal-validate-btn" style="display:none">Validar ejercicio</button>
+        </div>
+        <div id="terminal-feedback" class="learning-feedback" role="status"></div>
+      </div>
+    </section>
+
     <section id="project-link-section" class="available-resource" hidden>
       <h2>Proyecto integrador</h2>
       <p>Integra logs, comandos Linux reales en Ubuntu, SQL, Python, conectividad y documentación técnica.</p>

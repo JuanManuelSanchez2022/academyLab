@@ -102,8 +102,10 @@ function buildExerciseForm(module, exercise) {
       }, button, feedback))
     : exercise.type === "incident_report"
       ? buildIncidentReportForm(module, exercise)
-      : exercise.type === "linux_command"
-        ? buildLinuxCommandForm(module, exercise)
+    : exercise.type === "linux_command"
+      ? buildLinuxCommandForm(module, exercise)
+      : exercise.type === "linux_terminal"
+        ? buildTerminalExercise(module, exercise)
       : buildInputExercise(module, exercise);
   formHost.append(form);
   return section;
@@ -131,6 +133,9 @@ function buildLinuxCommandForm(module, exercise) {
   });
   return form;
 }
+
+let terminalCurrentModuleId = null;
+let terminalCurrentExerciseId = null;
 
 function buildIncidentReportForm(module, exercise) {
   const form = document.createElement("form");
@@ -190,6 +195,179 @@ function buildIncidentReportForm(module, exercise) {
     }, button, feedback);
   });
   return form;
+}
+
+function terminalAppendOutput(text, type = "") {
+  const output = document.getElementById("terminal-output");
+  if (!output) return;
+  const line = document.createElement("div");
+  line.className = `terminal-line${type ? ` terminal-line--${type}` : ""}`;
+  line.textContent = text;
+  output.appendChild(line);
+  output.scrollTop = output.scrollHeight;
+}
+
+function terminalSetPrompt(cwd) {
+  const display = document.getElementById("terminal-cwd-display");
+  const prompt = document.getElementById("terminal-cwd-prompt");
+  let label = cwd;
+  if (cwd === "/terminal") {
+    label = "~";
+  } else {
+    const homeMatch = cwd.match(/^\/home\/([^\/]+)\/academyLab\/linux-course\/([^\/]+)\/terminal$/);
+    if (homeMatch) {
+      label = "~/terminal";
+    } else if (cwd.startsWith("$HOME")) {
+      label = cwd.replace("$HOME", "~");
+    }
+  }
+  if (display) display.textContent = label;
+  if (prompt) prompt.textContent = label;
+}
+
+function terminalResetVisual() {
+  terminalClear();
+  terminalSetPrompt("/terminal");
+  const input = document.getElementById("terminal-input");
+  if (input) {
+    input.value = "";
+    input.disabled = false;
+  }
+}
+
+function terminalHide() {
+  const terminalHost = document.getElementById("terminal-section");
+  if (terminalHost) terminalHost.hidden = true;
+}
+
+async function terminalRefreshStatus() {
+  try {
+    const { cwd } = await window.learningClient.requestJson("/api/learning/terminal-status");
+    terminalSetPrompt(cwd || "/terminal");
+  } catch (error) {
+    terminalSetPrompt("/terminal");
+  }
+}
+
+function terminalClear() {
+  const output = document.getElementById("terminal-output");
+  if (output) output.replaceChildren();
+  const feedback = document.getElementById("terminal-feedback");
+  if (feedback) feedback.replaceChildren();
+}
+
+async function terminalExecuteCommand(command) {
+  const output = document.getElementById("terminal-output");
+  const feedback = document.getElementById("terminal-feedback");
+  const input = document.getElementById("terminal-input");
+  const validateBtn = document.getElementById("terminal-validate-btn");
+
+  feedback.replaceChildren();
+  input.disabled = true;
+  input.value = "";
+
+  terminalAppendOutput(`$ ${command}`, "user");
+
+  try {
+    const { result } = await window.learningClient.postJson("/api/learning/terminal", {
+      course_id: courseId,
+      command,
+    });
+    if (result.output) {
+      terminalAppendOutput(result.output, "output");
+    }
+    if (result.error) {
+      terminalAppendOutput(result.error, "error");
+    }
+    if (result.cwd) {
+      terminalSetPrompt(result.cwd);
+    }
+    if (result.ok === false && result.exit_code !== 0 && !result.output) {
+      terminalAppendOutput(`Código de salida: ${result.exit_code}`, "error");
+    }
+    validateBtn.style.display = "inline-block";
+  } catch (error) {
+    terminalAppendOutput(`No se pudo ejecutar: ${error.message}`, "error");
+  } finally {
+    input.disabled = false;
+    input.focus();
+  }
+}
+
+async function terminalValidateExercise() {
+  const feedback = document.getElementById("terminal-feedback");
+  const input = document.getElementById("terminal-input");
+  const validateBtn = document.getElementById("terminal-validate-btn");
+
+  feedback.replaceChildren();
+  input.disabled = true;
+  validateBtn.disabled = true;
+
+  try {
+    const { result } = await window.learningClient.postJson("/api/learning/validate-terminal-exercise", {
+      course_id: courseId,
+      module_id: terminalCurrentModuleId,
+      exercise_id: terminalCurrentExerciseId,
+    });
+    renderActivityResult(feedback, result);
+    const { progress } = await window.learningClient.requestJson("/api/learning/progress");
+    renderProgress(progress);
+    if (result.passed) {
+      terminalAppendOutput("Ejercicio aprobado: evidencias verificadas en el workspace real.", "success");
+    }
+  } catch (error) {
+    terminalAppendOutput(`No se pudo validar: ${error.message}`, "error");
+  } finally {
+    input.disabled = false;
+    validateBtn.disabled = false;
+    input.focus();
+  }
+}
+
+function buildTerminalExercise(module, exercise) {
+  const section = document.createElement("section");
+  section.className = "activity-card activity-card--terminal";
+  section.dataset.moduleId = module.id;
+  section.dataset.exerciseId = exercise.id;
+  appendText(section, "p", exercise.title, "activity-card__label");
+  appendText(section, "p", exercise.instructions);
+  appendText(section, "p", exercise.prompt, "activity-card__prompt");
+
+  const terminalHost = document.getElementById("terminal-section");
+  if (terminalHost) {
+    terminalResetVisual();
+    terminalRefreshStatus();
+    terminalHost.hidden = false;
+    terminalHost.querySelector(".terminal-title").textContent = "ubuntu@academy:~$";
+    const validateBtn = terminalHost.querySelector("#terminal-validate-btn");
+    validateBtn.style.display = "inline-block";
+    validateBtn.onclick = () => {
+      terminalCurrentModuleId = module.id;
+      terminalCurrentExerciseId = exercise.id;
+      terminalValidateExercise();
+    };
+    const clearBtn = terminalHost.querySelector("#terminal-clear-btn");
+    clearBtn.onclick = () => {
+      terminalClear();
+    };
+    const input = terminalHost.querySelector("#terminal-input");
+    input.onkeypress = async (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        const command = input.value.trim();
+        if (command) {
+          terminalCurrentModuleId = module.id;
+          terminalCurrentExerciseId = exercise.id;
+          await terminalExecuteCommand(command);
+        }
+      }
+    };
+  }
+
+  const feedback = document.createElement("div");
+  feedback.setAttribute("aria-live", "polite");
+  section.append(feedback);
+  return section;
 }
 
 function buildInputExercise(module, exercise) {
@@ -565,6 +743,12 @@ async function loadCourse() {
       return renderModule(module, moduleProgress);
     }));
     renderProgress(progress || started.result);
+    const hasTerminal = course.modules.some((module) =>
+      [module.guided_practice, module.independent_practice]
+        .filter(Boolean)
+        .some((exercise) => exercise.type === "linux_terminal")
+    );
+    if (!hasTerminal) terminalHide();
   } catch (error) {
     showLoadError(error.message);
   }
