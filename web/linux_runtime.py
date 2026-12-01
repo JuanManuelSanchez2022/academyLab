@@ -174,6 +174,60 @@ _EXERCISES = {
             'printf "PROCESS_TERMINATED=yes\\n"\n'
         ),
     },
+    "linux-system-guided": {
+        "commands": ["df -h", "du -sh", "free -h", "uname -r"],
+        "requires": ["du", "free", "awk"],
+        "script": (
+            'printf "KERNEL=%s\\n" "$(uname -r)"\n'
+            'printf "DISK_HOME\\n"\n'
+            'df -h "$HOME"\n'
+            'printf "WORKSPACE_SIZE\\n"\n'
+            'du -sh "$HOME/academyLab/linux-course/{learner_id}/linux-system-guided"\n'
+            'printf "MEMORY\\n"\n'
+            "free -h\n"
+            'test -n "$(uname -r)"\n'
+        ),
+    },
+    "linux-system-independent": {
+        "commands": ["df", "du", "free", "uname"],
+        "requires": ["du", "free", "awk"],
+        "script": (
+            'mkdir -p system-check\n'
+            'printf "ubuntu-26-production-support\\n" > system-check/report.txt\n'
+            'test -s system-check/report.txt\n'
+            "printf 'DISK=%s\\n' \"$(df -h \\\"$HOME\\\" | tail -n 1 | awk '{{print $4}}')\"\n"
+            "printf 'WORKSPACE_BYTES=%s\\n' \"$(du -sb system-check | awk '{{print $1}}')\"\n"
+            "printf 'MEMORY_AVAILABLE=%s\\n' \"$(free -h | awk '/^Mem:/ {{print $7}}')\"\n"
+            'printf "ARCH=%s\\n" "$(uname -m)"\n'
+        ),
+    },
+    "linux-network-guided": {
+        "commands": ["ping -c1", "curl", "ss", "ip"],
+        "requires": ["curl", "ip", "ss", "ping"],
+        "script": (
+            'printf "LOOPBACK_PING\\n"\n'
+            'ping -c 1 -W 2 127.0.0.1\n'
+            'printf "IP_ADDRESS\\n"\n'
+            'ip -brief address show | head -n 10\n'
+            'printf "LISTENING_SOCKETS\\n"\n'
+            'ss -tunl | head -n 10\n'
+            'printf "HTTP_LOCALHOST\\n"\n'
+            'curl -fsS --max-time 3 http://127.0.0.1:8765/api/health || printf "LOCAL_SERVER_NOT_RUNNING\\n"\n'
+        ),
+    },
+    "linux-network-independent": {
+        "commands": ["ping", "curl", "ss", "ip"],
+        "requires": ["curl", "ip", "ss", "ping"],
+        "script": (
+            'ping -c 1 -W 2 127.0.0.1 >/dev/null\n'
+            'test -n "$(ip -brief address show | head -n 1)"\n'
+            'ss -tunl >/dev/null\n'
+            'curl -fsS --max-time 3 http://127.0.0.1:8765/api/health >/dev/null 2>&1 || true\n'
+            'printf "PING_OK=yes\\n"\n'
+            'printf "INTERFACES=%s\\n" "$(ip -brief address show | wc -l)"\n'
+            'printf "SOCKET_ROWS=%s\\n" "$(ss -tunl | wc -l)"\n'
+        ),
+    },
     "linux-env-guided": {
         "commands": ["printenv HOME", "export", "printenv"],
         "script": (
@@ -458,6 +512,32 @@ def _run_script(script, status_result, timeout=COMMAND_TIMEOUT):
     }
 
 
+def _missing_exercise_tools(exercise_id):
+    """Herramientas adicionales declaradas por el ejercicio que no están instaladas."""
+    requires = _EXERCISES[exercise_id].get("requires", ())
+    if not requires:
+        return []
+    check_script = (
+        "missing=''; for tool in " + " ".join(requires) + "; do "
+        'command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"; '
+        'done; printf "%s" "$missing"'
+    )
+    try:
+        code, missing, stderr = _wsl_command(
+            ["/usr/bin/bash", "--noprofile", "--norc", "-c", check_script]
+        )
+    except LinuxRuntimeError as exc:
+        raise LinuxRuntimeError(
+            f"No se pudo verificar las herramientas del ejercicio {exercise_id}: {exc}"
+        ) from exc
+    if code != 0:
+        detail = stderr.strip() or f"código {code}"
+        raise LinuxRuntimeError(
+            f"No se pudo verificar las herramientas del ejercicio {exercise_id} ({detail})."
+        )
+    return missing.split()
+
+
 def run_exercise(learner_id, exercise_id):
     if exercise_id not in _EXERCISES:
         raise LinuxRuntimeError("El ejercicio Linux solicitado no está permitido.")
@@ -465,6 +545,12 @@ def run_exercise(learner_id, exercise_id):
         runtime = status()
         if not runtime.get("available"):
             raise LinuxRuntimeError(runtime.get("reason", "Ubuntu no está disponible."))
+        missing = _missing_exercise_tools(exercise_id)
+        if missing:
+            raise LinuxRuntimeError(
+                "Faltan herramientas requeridas por el ejercicio "
+                f"{exercise_id} en Ubuntu: {' '.join(missing)}."
+            )
         workspace = _prepare_workspace(
             learner_id,
             exercise_id,
