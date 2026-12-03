@@ -112,10 +112,10 @@ def _uuid(value):
     return str(parsed)
 
 
-def _find_course(course_id):
+def _find_course(course_id, level_id="basic"):
     if not isinstance(course_id, str):
         raise ValueError("Identificador de curso inválido.")
-    course = next((item for item in content()["courses"] if item["id"] == course_id), None)
+    course = next((item for item in content(level_id)["courses"] if item["id"] == course_id), None)
     if course is None:
         raise LookupError("El curso solicitado no está disponible.")
     return course
@@ -128,21 +128,21 @@ def _find_module(course, module_id):
     return module
 
 
-def _basic_course_metadata(course_id):
+def _course_level_metadata(course_id, level_id="basic"):
     selected = next(
         (item for item in catalog()["courses"] if item["id"] == course_id),
         None,
     )
     if selected is None:
         raise LookupError("El curso solicitado no está disponible.")
-    level = selected.get("contents_by_level", {}).get("basic")
+    level = selected.get("contents_by_level", {}).get(level_id)
     if not isinstance(level, dict):
-        raise ValueError(f"El curso {course_id} no tiene configuración Básica.")
+        raise ValueError(f"El curso {course_id} no tiene configuración de nivel {level_id}.")
     return level
 
 
-def _assert_basic_prerequisites(learner_id, course_id):
-    level = _basic_course_metadata(course_id)
+def _assert_prerequisites(learner_id, course_id, level_id="basic"):
+    level = _course_level_metadata(course_id, level_id)
     if level.get("availability") == "blocked_prerequisites":
         raise progress_store.LearningAccessError("El curso está bloqueado por requisitos previos.")
     missing = progress_store.missing_competencies(
@@ -155,8 +155,9 @@ def _assert_basic_prerequisites(learner_id, course_id):
         )
 
 
-def _assert_module_access(learner_id, course, module, activity_type, require_environment=True):
-    _assert_basic_prerequisites(learner_id, course["id"])
+def _assert_module_access(learner_id, course, module, activity_type, level_id="basic",
+                          require_environment=True):
+    _assert_prerequisites(learner_id, course["id"], level_id)
     if course["id"] == "linux" and require_environment:
         environment = linux_runtime.status()
         if not environment.get("available"):
@@ -209,7 +210,7 @@ def _project_prerequisites():
 
 
 def _assert_project_access(learner_id, course):
-    _assert_basic_prerequisites(learner_id, course["id"])
+    _assert_prerequisites(learner_id, course["id"], "basic")
     if not progress_store.course_is_enrolled(learner_id, course["id"]):
         raise progress_store.LearningAccessError(
             "Inicia Production Support Básico antes de enviar el proyecto."
@@ -249,8 +250,8 @@ def _public_content(value):
     return value
 
 
-def get_course(course_id):
-    selected = _find_course(course_id)
+def get_course(course_id, level_id="basic"):
+    selected = _find_course(course_id, level_id)
     public_course = _public_content(selected)
     public_course["minimum_score_percent"] = MINIMUM_SCORE
     if course_id == "linux":
@@ -293,10 +294,10 @@ def get_project():
     return project
 
 
-def start_course(learner_id, course_id):
+def start_course(learner_id, course_id, level_id="basic"):
     learner_id = _uuid(learner_id)
-    selected = _find_course(course_id)
-    _assert_basic_prerequisites(learner_id, course_id)
+    selected = _find_course(course_id, level_id)
+    _assert_prerequisites(learner_id, course_id, level_id)
     progress_store.start_course(
         learner_id,
         course_id,
@@ -620,7 +621,8 @@ def _record_result(
 
 def submit_exercise(payload):
     learner_id = _uuid(payload.get("learner_id"))
-    course = _find_course(payload.get("course_id"))
+    level_id = payload.get("level_id", "basic")
+    course = _find_course(payload.get("course_id"), level_id)
     module = _find_module(course, payload.get("module_id"))
     exercise = _exercise(module, payload.get("exercise_id"))
     _assert_module_access(
@@ -628,6 +630,7 @@ def submit_exercise(payload):
         course,
         module,
         "exercise",
+        level_id,
         require_environment=exercise["type"] != "linux_terminal",
     )
     answer_payload = {}
@@ -738,9 +741,10 @@ def submit_exercise(payload):
 
 def submit_assessment(payload):
     learner_id = _uuid(payload.get("learner_id"))
-    course = _find_course(payload.get("course_id"))
+    level_id = payload.get("level_id", "basic")
+    course = _find_course(payload.get("course_id"), level_id)
     module = _find_module(course, payload.get("module_id"))
-    _assert_module_access(learner_id, course, module, "assessment")
+    _assert_module_access(learner_id, course, module, "assessment", level_id)
     assessment = module["assessment"]
     if payload.get("assessment_id") != assessment["id"]:
         raise LookupError("La evaluación solicitada no existe.")

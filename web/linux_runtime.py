@@ -2,6 +2,7 @@
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -13,12 +14,13 @@ from pathlib import Path, PurePosixPath
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 COURSE_FIXTURE = PROJECT_ROOT / "labs" / "linux-course" / "fixtures" / "production-support.log"
 CAPSTONE_LOG = PROJECT_ROOT / "web" / "course_data" / "basic_capstone_events.log"
-DISTRO = "Ubuntu"
+DISTRO = "Ubuntu-24.04"
 _active_distro = None
 MAX_OUTPUT = 12000
 COMMAND_TIMEOUT = 20
-_status_lock = threading.Lock()
+_status_lock = threading.RLock()
 _execution_lock = threading.Lock()
+_distro_lock = threading.Lock()
 _status_cache = None
 _status_checked_at = 0.0
 _STATUS_TTL = 15
@@ -295,9 +297,20 @@ def _invoke_wsl(arguments, input_bytes=None, timeout=30):
     return completed.returncode, _decode_output(completed.stdout), _decode_output(completed.stderr)
 
 
+def _get_active_distro():
+    with _distro_lock:
+        return _active_distro
+
+
+def _set_active_distro(value):
+    global _active_distro
+    with _distro_lock:
+        _active_distro = value
+
+
 def _wsl_command(arguments, input_bytes=None, timeout=30):
     return _invoke_wsl(
-        ["--distribution", _active_distro or DISTRO, "--exec", *arguments],
+        ["--distribution", _get_active_distro() or DISTRO, "--exec", *arguments],
         input_bytes=input_bytes,
         timeout=timeout,
     )
@@ -310,6 +323,67 @@ def _parse_wsl_list(output):
         if len(columns) >= 3 and columns[-1].isdigit():
             distros[columns[0].casefold()] = int(columns[-1])
     return distros
+
+
+def _check_distro_installed():
+    """Chequeo ligero: solo lista distribuciones WSL, no inicia ninguna."""
+    if os.name != "nt":
+        return {
+            "available": False,
+            "distribution": None,
+            "state": None,
+            "version": None,
+            "reason": "El entorno Ubuntu/WSL solo se habilita en Windows.",
+        }
+    try:
+        code, stdout, stderr = _invoke_wsl(["--list", "--verbose"], timeout=10)
+    except LinuxRuntimeError as exc:
+        return {
+            "available": False,
+            "distribution": None,
+            "state": None,
+            "version": None,
+            "reason": str(exc),
+        }
+    if code != 0:
+        return {
+            "available": False,
+            "distribution": None,
+            "state": None,
+            "version": None,
+            "reason": f"No se pudieron consultar las distribuciones WSL (código {code}).",
+        }
+
+    distros = {}
+    for line in stdout.splitlines():
+        columns = line.strip().lstrip("* ").split()
+        if len(columns) >= 3 and columns[-1].isdigit():
+            name = columns[0].casefold()
+            state = columns[-2] if len(columns) >= 4 else "unknown"
+            distros[name] = {"version": int(columns[-1]), "state": state}
+
+    distro_name = next(
+        (name for name in (DISTRO.casefold(), *[n for n in sorted(distros) if n.startswith(DISTRO.casefold() + "-")]) if name in distros),
+        None,
+    )
+    if distro_name is None:
+        return {
+            "available": False,
+            "distribution": None,
+            "state": None,
+            "version": None,
+            "reason": f"No se encontró la distribución {DISTRO}; instálala e inicializa su usuario.",
+        }
+
+    info = distros[distro_name]
+    is_running = info["state"].casefold() == "running"
+    return {
+        "available": is_running,
+        "distribution": DISTRO,
+        "state": info["state"],
+        "version": info["version"],
+        "reason": None if is_running else f"La distribución {DISTRO} está {info['state']}.",
+    }
 
 
 def _check_status():
@@ -342,40 +416,55 @@ def _check_status():
         }
 
     distros = _parse_wsl_list(stdout)
-    distro_name = next(
-        (
+    preferred_names = (
+        DISTRO.casefold(),
+        *(
             name
-            for name in distros
-            if name == DISTRO.casefold() or name.startswith(DISTRO.casefold() + "-")
+            for name in sorted(distros)
+            if name.startswith(DISTRO.casefold() + "-")
         ),
+    )
+    distro_name = next(
+        (name for name in preferred_names if name in distros),
         None,
     )
     if distro_name is None:
-        _active_distro = None
+        _set_active_distro(None)
         return {
             "available": False,
             "reason": f"No se encontró la distribución {DISTRO}; instálala e inicializa su usuario.",
         }
     version = distros[distro_name]
     if version != 2:
-        _active_distro = None
+        _set_active_distro(None)
         return {
             "available": False,
             "reason": f"{DISTRO} usa WSL {version}; el curso requiere WSL 2.",
         }
-    _active_distro = next(
-        (line.strip().lstrip("* ").split()[0] for line in stdout.splitlines()
-         if line.strip().lstrip("* ").lower().startswith(distro_name)),
-        DISTRO,
+    _set_active_distro(
+        next(
+            (
+                line.strip().lstrip("* ").split()[0]
+                for line in stdout.splitlines()
+                if line.strip()
+                and line.strip().lstrip("* ").split()[0].casefold() == distro_name
+            ),
+            DISTRO,
+        )
     )
 
+    _deadline = time.monotonic() + 60
+
+    def _remaining():
+        return max(1, int(_deadline - time.monotonic()))
+
     try:
-        code, uid, stderr = _wsl_command(["/usr/bin/id", "-u"])
+        code, uid, stderr = _wsl_command(["/usr/bin/id", "-u"], timeout=_remaining())
         if code != 0:
             return {"available": False, "reason": stderr.strip() or "No se pudo consultar el usuario Linux."}
         if uid.strip() == "0":
             return {"available": False, "reason": "Inicializa un usuario Ubuntu normal; no se ejecutan prácticas como root."}
-        code, home, stderr = _wsl_command(["/usr/bin/printenv", "HOME"])
+        code, home, stderr = _wsl_command(["/usr/bin/printenv", "HOME"], timeout=_remaining())
         if code != 0:
             return {"available": False, "reason": stderr.strip() or "No se pudo validar el directorio HOME."}
         home_path = PurePosixPath(home.strip())
@@ -393,7 +482,8 @@ def _check_status():
             'done; printf "%s" "$missing"'
         )
         code, missing, stderr = _wsl_command(
-            ["/usr/bin/bash", "--noprofile", "--norc", "-c", check_script]
+            ["/usr/bin/bash", "--noprofile", "--norc", "-c", check_script],
+            timeout=_remaining(),
         )
         if code != 0:
             return {"available": False, "reason": stderr.strip() or "No se pudieron verificar las herramientas Ubuntu."}
@@ -402,14 +492,14 @@ def _check_status():
                 "available": False,
                 "reason": f"Faltan herramientas requeridas en Ubuntu:{missing.strip()}.",
             }
-        code, kernel, stderr = _wsl_command(["/usr/bin/uname", "-r"])
+        code, kernel, stderr = _wsl_command(["/usr/bin/uname", "-r"], timeout=_remaining())
         if code != 0:
             return {"available": False, "reason": stderr.strip() or "No se pudo consultar el kernel WSL 2."}
     except LinuxRuntimeError as exc:
         return {"available": False, "reason": str(exc)}
     return {
         "available": True,
-        "distribution": _active_distro,
+        "distribution": _get_active_distro(),
         "wsl_version": 2,
         "kernel": kernel.strip(),
         "home": str(home_path),
@@ -422,7 +512,7 @@ def status(force_refresh=False):
         now = time.monotonic()
         if not force_refresh and _status_cache is not None and now - _status_checked_at < _STATUS_TTL:
             return dict(_status_cache)
-        _status_cache = _check_status()
+        _status_cache = _check_distro_installed()
         _status_checked_at = now
         return dict(_status_cache)
 
@@ -432,6 +522,148 @@ def clear_status_cache():
     with _status_lock:
         _status_cache = None
         _status_checked_at = 0.0
+
+
+_TERMINAL_SESSIONS: dict[str, str] = {}
+_terminal_lock = threading.Lock()
+TERMINAL_TIMEOUT = 10
+TERMINAL_WORKSPACE_DIR = "terminal"
+
+_ALLOWED_TERMINAL_COMMANDS = {
+    "pwd", "ls", "cd", "mkdir", "touch", "cat", "echo", "grep",
+    "find", "head", "tail", "wc", "date", "id", "df", "du",
+    "uname", "stat", "chmod", "cp", "mv", "rm", "ps", "kill",
+    "ping", "curl", "ip", "ss",
+}
+
+_FORBIDDEN_TERMINAL_COMMANDS = {
+    "sudo", "su", "apt", "apt-get", "yum", "dnf", "systemctl",
+    "service", "reboot", "shutdown", "halt", "init", "mkfs",
+    "fdisk", "dd",
+}
+
+_FORBIDDEN_TERMINAL_PATTERNS = [
+    r";", r"&", r"\|", r">", r">>", r"<", r"\$", r"`",
+    r"\(|\)", r"\{|\}", r"!", r"~", r"\\",
+]
+
+
+def _terminal_workspace_path(learner_id):
+    try:
+        normalized_id = str(uuid.UUID(learner_id))
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise LinuxRuntimeError("Identificador de alumno inválido.") from exc
+    return f"$HOME/academyLab/linux-course/{normalized_id}/{TERMINAL_WORKSPACE_DIR}"
+
+
+def _terminal_cwd(learner_id):
+    with _terminal_lock:
+        return _TERMINAL_SESSIONS.get(learner_id, _terminal_workspace_path(learner_id))
+
+
+def _set_terminal_cwd(learner_id, path):
+    with _terminal_lock:
+        _TERMINAL_SESSIONS[learner_id] = path
+
+
+def _reset_terminal_session(learner_id):
+    with _terminal_lock:
+        _TERMINAL_SESSIONS.pop(learner_id, None)
+
+
+def _validate_terminal_command(command):
+    if not isinstance(command, str) or not command.strip():
+        return None, "El comando no puede estar vacío."
+    for pattern in _FORBIDDEN_TERMINAL_PATTERNS:
+        if re.search(pattern, command):
+            return None, "El comando contiene caracteres de shell no permitidos."
+    try:
+        parts = shlex.split(command)
+    except ValueError as exc:
+        return None, f"No se pudo interpretar el comando: {exc}"
+    if not parts:
+        return None, "El comando no puede estar vacío."
+    base = parts[0]
+    if base in _FORBIDDEN_TERMINAL_COMMANDS:
+        return None, f"El comando '{base}' no está permitido."
+    if base not in _ALLOWED_TERMINAL_COMMANDS:
+        return None, f"El comando '{base}' no está permitido en la terminal."
+    return parts, None
+
+
+def _is_path_within_workspace(resolved_path, workspace_path):
+    resolved = resolved_path.rstrip("/")
+    workspace = workspace_path.rstrip("/")
+    return resolved == workspace or resolved.startswith(workspace + "/")
+
+
+def terminal_command(learner_id, command):
+    parts, error = _validate_terminal_command(command)
+    if error:
+        return {
+            "ok": False,
+            "output": "",
+            "error": error,
+            "exit_code": None,
+            "cwd": _terminal_cwd(learner_id),
+        }
+    base = parts[0]
+    cwd = _terminal_cwd(learner_id)
+
+    if base == "less":
+        transformed = (
+            f'TERM=dumb LESS=FRX {shlex.join(parts)}'
+        )
+        script = f'cd "{cwd}" && {transformed}'
+    elif base == "cd":
+        if len(parts) < 2:
+            target = cwd
+        else:
+            target = parts[1]
+        script = f'cd "{cwd}" && cd "{target}" && pwd'
+    else:
+        script = f'cd "{cwd}" && {shlex.join(parts)}'
+
+    try:
+        code, stdout, stderr = _wsl_command(
+            ["/usr/bin/bash", "--noprofile", "--norc", "-c", script],
+            timeout=TERMINAL_TIMEOUT,
+        )
+    except LinuxRuntimeError as exc:
+        return {
+            "ok": False,
+            "output": "",
+            "error": str(exc),
+            "exit_code": None,
+            "cwd": cwd,
+        }
+
+    output = stdout if len(stdout) <= MAX_OUTPUT else stdout[:MAX_OUTPUT - 64] + "\n[output truncado]\n" + stdout[-32:]
+    error_out = stderr if len(stderr) <= MAX_OUTPUT else stderr[:MAX_OUTPUT - 64] + "\n[output truncado]\n" + stderr[-32:]
+
+    new_cwd = cwd
+    if base == "cd" and code == 0 and stdout.strip():
+        candidate = stdout.strip().splitlines()[-1]
+        workspace = _terminal_workspace_path(learner_id)
+        if _is_path_within_workspace(candidate, workspace):
+            new_cwd = candidate
+            _set_terminal_cwd(learner_id, new_cwd)
+        else:
+            return {
+                "ok": False,
+                "output": "",
+                "error": "No se puede salir del directorio de trabajo asignado.",
+                "exit_code": code,
+                "cwd": cwd,
+            }
+
+    return {
+        "ok": code == 0 and not error_out,
+        "output": output,
+        "error": error_out if error_out else None,
+        "exit_code": code,
+        "cwd": new_cwd,
+    }
 
 
 def _workspace_path(learner_id, exercise_id):
@@ -542,7 +774,7 @@ def run_exercise(learner_id, exercise_id):
     if exercise_id not in _EXERCISES:
         raise LinuxRuntimeError("El ejercicio Linux solicitado no está permitido.")
     with _execution_lock:
-        runtime = status()
+        runtime = _check_status()
         if not runtime.get("available"):
             raise LinuxRuntimeError(runtime.get("reason", "Ubuntu no está disponible."))
         missing = _missing_exercise_tools(exercise_id)
@@ -579,7 +811,7 @@ def run_exercise(learner_id, exercise_id):
 
 def run_project_analysis(learner_id):
     with _execution_lock:
-        runtime = status()
+        runtime = _check_status()
         if not runtime.get("available"):
             return {
                 "passed": False,

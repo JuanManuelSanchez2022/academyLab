@@ -2,6 +2,7 @@ import inspect
 import sys
 import unittest
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -137,6 +138,126 @@ if __name__ == "__main__":
     unittest.main()
 
 
+
+class LinuxRuntimeConcurrencyTests(unittest.TestCase):
+    def test_active_distro_concurrent_reads_and_writes(self):
+        values = ["Ubuntu-24.04", None, "Ubuntu-24.04", None, "Ubuntu-24.04"]
+        results = []
+        errors = []
+
+        def worker(index):
+            try:
+                linux_runtime._set_active_distro(values[index % len(values)])
+                results.append(linux_runtime._get_active_distro())
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            list(executor.map(worker, range(200)))
+
+        self.assertFalse(errors, errors)
+        self.assertTrue(all(value in (None, "Ubuntu-24.04") for value in results))
+
+
+class LinuxTerminalTests(unittest.TestCase):
+    def setUp(self):
+        linux_runtime._reset_terminal_session(str(uuid.uuid4()))
+
+    def test_validate_terminal_command_rejects_forbidden_command(self):
+        parts, error = linux_runtime._validate_terminal_command("sudo rm -rf /")
+        self.assertIsNone(parts)
+        self.assertIn("no está permitido", error)
+
+    def test_validate_terminal_command_rejects_metacharacters(self):
+        parts, error = linux_runtime._validate_terminal_command("ls; cat /etc/passwd")
+        self.assertIsNone(parts)
+        self.assertIsNotNone(error)
+
+    def test_validate_terminal_command_rejects_pipe(self):
+        parts, error = linux_runtime._validate_terminal_command("ls | grep foo")
+        self.assertIsNone(parts)
+        self.assertIsNotNone(error)
+
+    def test_validate_terminal_command_rejects_redirection(self):
+        parts, error = linux_runtime._validate_terminal_command("echo foo > /tmp/evil")
+        self.assertIsNone(parts)
+        self.assertIsNotNone(error)
+
+    def test_validate_terminal_command_rejects_command_substitution(self):
+        parts, error = linux_runtime._validate_terminal_command("echo $(whoami)")
+        self.assertIsNone(parts)
+        self.assertIsNotNone(error)
+
+    def test_validate_terminal_command_accepts_allowed_command(self):
+        parts, error = linux_runtime._validate_terminal_command("pwd")
+        self.assertIsNotNone(parts)
+        self.assertIsNone(error)
+        self.assertEqual(parts[0], "pwd")
+
+    def test_validate_terminal_command_accepts_allowed_command_with_args(self):
+        parts, error = linux_runtime._validate_terminal_command("ls -la")
+        self.assertIsNotNone(parts)
+        self.assertIsNone(error)
+        self.assertEqual(parts[0], "ls")
+
+    def test_terminal_command_executes_allowed_command(self):
+        learner_id = str(uuid.uuid4())
+        with mock.patch.object(
+            linux_runtime,
+            "_wsl_command",
+            return_value=(0, "/home/juan/academyLab/linux-course/" + learner_id + "/terminal\n", ""),
+        ):
+            result = linux_runtime.terminal_command(learner_id, "pwd")
+        self.assertTrue(result["ok"])
+        self.assertIsNone(result["error"])
+        self.assertEqual(result["exit_code"], 0)
+
+    def test_terminal_command_rejects_forbidden_command(self):
+        learner_id = str(uuid.uuid4())
+        result = linux_runtime.terminal_command(learner_id, "sudo rm -rf /")
+        self.assertFalse(result["ok"])
+        self.assertIsNotNone(result["error"])
+
+    def test_terminal_cwd_persists_between_commands(self):
+        learner_id = str(uuid.uuid4())
+        workspace = linux_runtime._terminal_workspace_path(learner_id)
+        with mock.patch.object(
+            linux_runtime,
+            "_wsl_command",
+            side_effect=[
+                (0, workspace + "/reportes\n", ""),
+                (0, "file1.txt\nfile2.txt\n", ""),
+            ],
+        ):
+            r1 = linux_runtime.terminal_command(learner_id, "cd reportes")
+            self.assertTrue(r1["ok"])
+            self.assertEqual(r1["cwd"], workspace + "/reportes")
+            r2 = linux_runtime.terminal_command(learner_id, "ls")
+            self.assertTrue(r2["ok"])
+
+    def test_terminal_command_cannot_escape_workspace(self):
+        learner_id = str(uuid.uuid4())
+        workspace = linux_runtime._terminal_workspace_path(learner_id)
+        with mock.patch.object(
+            linux_runtime,
+            "_wsl_command",
+            return_value=(0, "/etc\n", ""),
+        ):
+            result = linux_runtime.terminal_command(learner_id, "cd /etc")
+        self.assertFalse(result["ok"])
+        self.assertIn("salir del directorio", result["error"])
+
+    def test_reset_terminal_session_clears_cwd(self):
+        learner_id = str(uuid.uuid4())
+        linux_runtime._set_terminal_cwd(learner_id, "/some/path")
+        self.assertEqual(linux_runtime._terminal_cwd(learner_id), "/some/path")
+        linux_runtime._reset_terminal_session(learner_id)
+        self.assertEqual(
+            linux_runtime._terminal_cwd(learner_id),
+            linux_runtime._terminal_workspace_path(learner_id),
+        )
+
+
 class LinuxExerciseToolRequirementsTests(unittest.TestCase):
     def _available_runtime(self):
         return {
@@ -148,31 +269,12 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
         }
 
     def test_status_does_not_require_additional_tools(self):
-        list_output = "  NAME            STATE           VERSION\r\n* Ubuntu-24.04    Running         2\r\n"
-        captured = {}
-
-        def fake_command(arguments, input_bytes=None, timeout=30):
-            script = arguments[-1]
-            if "command -v" in script:
-                captured["script"] = script
-                return 0, "", ""
-            if arguments[-2:] == ["/usr/bin/id", "-u"]:
-                return 0, "1000", ""
-            if arguments[-2:] == ["/usr/bin/printenv", "HOME"]:
-                return 0, "/home/juan", ""
-            if arguments[-2:] == ["/usr/bin/uname", "-r"]:
-                return 0, "6.8.0-test", ""
-            return 0, "", ""
-
-        with (
-            mock.patch.object(linux_runtime.os, "name", "nt"),
-            mock.patch.object(linux_runtime, "_invoke_wsl", return_value=(0, list_output, "")),
-            mock.patch.object(linux_runtime, "_wsl_command", side_effect=fake_command),
-        ):
+        with mock.patch.object(
+            linux_runtime, "_check_distro_installed", return_value=self._available_runtime()
+        ), mock.patch.object(linux_runtime, "_check_status") as full_check:
             result = linux_runtime.status(force_refresh=True)
         self.assertTrue(result["available"])
-        for tool in ("curl", "du", "free", "ip", "ping", "ss"):
-            self.assertNotIn(tool, captured.get("script", "").split())
+        full_check.assert_not_called()
 
     def test_global_tool_check_excludes_exercise_specific_tools(self):
         list_output = "  NAME            STATE           VERSION\r\n* Ubuntu-24.04    Running         2\r\n"
@@ -206,12 +308,12 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
             exercise_id
             for exercise_id in linux_runtime.exercise_ids()
             if not exercise_id.startswith(("linux-system-", "linux-network-"))
-        ]
+]
         for exercise_id in existing:
             with self.subTest(exercise_id=exercise_id):
                 with (
                     mock.patch.object(
-                        linux_runtime, "status", return_value=self._available_runtime()
+                        linux_runtime, "_check_status", return_value=self._available_runtime()
                     ),
                     mock.patch.object(
                         linux_runtime, "_wsl_command", return_value=(0, "", "")
@@ -225,15 +327,17 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
                         return_value={"passed": True, "stdout": "", "stderr": ""},
                     ),
                 ):
-                    result = linux_runtime.run_exercise(str(uuid.uuid4()), exercise_id)
-                self.assertTrue(result["passed"])
+                    result = linux_runtime.run_exercise(
+                        str(uuid.uuid4()), exercise_id
+                    )
+            self.assertTrue(result["passed"])
 
     def test_system_requires_each_additional_tool(self):
         for tool in ("du", "free", "awk"):
             with self.subTest(tool=tool):
                 with (
                     mock.patch.object(
-                        linux_runtime, "status", return_value=self._available_runtime()
+                        linux_runtime, "_check_status", return_value=self._available_runtime()
                     ),
                     mock.patch.object(
                         linux_runtime, "_wsl_command", return_value=(0, tool, "")
@@ -241,7 +345,9 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
                     mock.patch.object(linux_runtime, "_prepare_workspace") as prepare,
                 ):
                     with self.assertRaises(linux_runtime.LinuxRuntimeError) as ctx:
-                        linux_runtime.run_exercise(str(uuid.uuid4()), "linux-system-guided")
+                        linux_runtime.run_exercise(
+                            str(uuid.uuid4()), "linux-system-guided"
+                        )
                 self.assertIn(tool, str(ctx.exception))
                 self.assertIn("linux-system-guided", str(ctx.exception))
                 prepare.assert_not_called()
@@ -251,7 +357,7 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
             with self.subTest(tool=tool):
                 with (
                     mock.patch.object(
-                        linux_runtime, "status", return_value=self._available_runtime()
+                        linux_runtime, "_check_status", return_value=self._available_runtime()
                     ),
                     mock.patch.object(
                         linux_runtime, "_wsl_command", return_value=(0, tool, "")
@@ -259,7 +365,9 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
                     mock.patch.object(linux_runtime, "_prepare_workspace") as prepare,
                 ):
                     with self.assertRaises(linux_runtime.LinuxRuntimeError) as ctx:
-                        linux_runtime.run_exercise(str(uuid.uuid4()), "linux-network-independent")
+                        linux_runtime.run_exercise(
+                            str(uuid.uuid4()), "linux-network-independent"
+                        )
                 self.assertIn(tool, str(ctx.exception))
                 self.assertIn("linux-network-independent", str(ctx.exception))
                 prepare.assert_not_called()
@@ -273,30 +381,30 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
         ):
             with self.subTest(exercise_id=exercise_id):
                 with (
-                    mock.patch.object(
-                        linux_runtime, "status", return_value=self._available_runtime()
-                    ),
-                    mock.patch.object(
-                        linux_runtime, "_wsl_command", return_value=(0, "", "")
-                    ),
-                    mock.patch.object(
-                        linux_runtime, "_prepare_workspace", return_value="/tmp/workspace"
-                    ),
-                    mock.patch.object(
-                        linux_runtime,
-                        "_run_script",
-                        return_value={"passed": True, "stdout": "", "stderr": ""},
-                    ),
+                mock.patch.object(
+                    linux_runtime, "_check_status", return_value=self._available_runtime()
+                ),
+                mock.patch.object(
+                    linux_runtime, "_wsl_command", return_value=(0, "", "")
+                ),
+                mock.patch.object(
+                    linux_runtime, "_prepare_workspace", return_value="/tmp/workspace"
+                ),
+                mock.patch.object(
+                    linux_runtime,
+                    "_run_script",
+                    return_value={"passed": True, "stdout": "", "stderr": ""},
+                ),
                 ):
                     result = linux_runtime.run_exercise(str(uuid.uuid4()), exercise_id)
-                self.assertTrue(result["passed"])
+            self.assertTrue(result["passed"])
 
     def test_tool_validation_runs_before_workspace_preparation(self):
         order = []
         with (
             mock.patch.object(
                 linux_runtime,
-                "status",
+                "_check_status",
                 side_effect=lambda: order.append("status") or self._available_runtime(),
             ),
             mock.patch.object(
@@ -321,7 +429,7 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
     def test_diagnostic_errors_are_not_reported_as_missing_tools(self):
         with (
             mock.patch.object(
-                linux_runtime, "status", return_value=self._available_runtime()
+                linux_runtime, "_check_status", return_value=self._available_runtime()
             ),
             mock.patch.object(
                 linux_runtime,
@@ -337,7 +445,7 @@ class LinuxExerciseToolRequirementsTests(unittest.TestCase):
 
         with (
             mock.patch.object(
-                linux_runtime, "status", return_value=self._available_runtime()
+                linux_runtime, "_check_status", return_value=self._available_runtime()
             ),
             mock.patch.object(
                 linux_runtime, "_wsl_command", return_value=(2, "", "bash roto")
