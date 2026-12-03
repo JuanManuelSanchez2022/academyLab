@@ -1,6 +1,113 @@
 {
   "schema_version": 1,
   "level_id": "intermediate",
-  "courses": [],
+  "courses": [
+    {
+      "id": "production-support",
+      "title": "Production Support",
+      "availability": "blocked_prerequisites",
+      "competency_id": "support-intermediate-investigation",
+      "environment_required": false,
+      "modules": [
+        {
+          "id": "support-incident-analysis",
+          "title": "Análisis avanzado de incidentes",
+          "objective": "Diferenciar incidente, síntoma y causa; clasificar y priorizar; construir y validar hipótesis; determinar alcance e impacto; decidir cuándo escalar, sin afirmar información no observada.",
+          "concepts": ["Incidente vs síntoma vs causa", "Clasificación y priorización", "Hipótesis y evidencia", "Validación de hipótesis", "Alcance e impacto", "Escalamiento", "Informe técnico de incidente"],
+          "explanation": [
+            "Un incidente es una interrupción o degradación no planificada del servicio. Un síntoma es lo que se observa (por ejemplo, timeouts o errores). Una causa es lo que originó el síntoma y requiere evidencia para confirmarse.",
+            "Clasificar un incidente significa identificar su tipo (error de aplicación, red, dependencia externa, configuración) y su dominio (servicio, infraestructura, datos). Priorizar considera impacto (cuántos usuarios o operaciones), urgencia y acuerdos de nivel de servicio.",
+            "Una hipótesis es una explicación posible que debe ser probada con evidencia. No todas las hipótesis se confirman; algunas se descartan cuando la evidencia no las respalda. Cada hipótesis debe ir acompañada de la evidencia que la válida o la descarta.",
+            "El alcance define qué componentes, usuarios o operaciones están afectados. El impacto mide la consecuencia operativa (volumen de errores, importes, tiempo de degradación). Ambos se basan en evidencia observada, no en suposiciones.",
+            "Escalar implica transferir el incidente a un responsable autorizado con evidencia, hipótesis descartadas, datos faltantes y siguiente paso definido. No se escala sin una hipótesis fundamentada ni sin registrar lo observado."
+          ],
+          "worked_example": {
+            "title": "Analizar un aumento de timeouts en pagos",
+            "steps": [
+              "Síntoma observado: el 12 % de las solicitudes de pago superan los 5 segundos de respuesta durante una ventana de 20 minutos.",
+              "Clasificación: incidente de degradación del servicio de pagos; prioridad alta por impacto directo en transacciones de clientes.",
+              "Hipótesis 1: la base de datos de transacciones está saturada. Evidencia necesaria: consultas lentas, conexiones abiertas, tiempo de respuesta del motor.",
+              "Hipótesis 2: un proveedor externo de validación de tarjetas responde lento. Evidencia necesaria: tiempos de llamada al proveedor, códigos de respuesta HTTP, timeouts registrados.",
+              "Hipótesis 3: el servidor de aplicaciones tiene memoria insuficiente. Evidencia necesaria: uso de memoria, swapping, reinicios del proceso.",
+              "Validación: los logs del proveedor muestran tiempo de respuesta superior a 8 segundos en el 60 % de las llamadas; la base de datos no presenta consultas lentas. Hipótesis 2 validada como principal, hipótesis 1 y 3 descartadas por falta de evidencia.",
+              "Impacto: aproximadamente 2 de cada 10 operaciones de pago se ven afectadas; los importes de las operaciones fallidas no se procesaron, pero no se perdió dinero (las transacciones se reintentan).",
+              "Decisión: escalar al equipo de integración con los tiempos de respuesta del proveedor, la ventana horaria y la solicitud de revisión de la conexión externa."
+            ],
+            "result": "El incidente se documentó con síntoma, clasificación, hipótesis validadas y descartadas, impacto estimado y escalamiento con evidencia concreta."
+          },
+          "guided_practice": {
+            "id": "support-incident-analysis-guided-classification",
+            "type": "choice",
+            "title": "Clasificar y priorizar un incidente",
+            "instructions": "El escenario es ficticio. Responde basándote únicamente en la evidencia descrita.",
+            "prompt": "Un servicio de facturación registra errores HTTP 503 en el 8 % de las solicitudes durante 15 minutos. Los usuarios reportan que no pueden descargar facturas. No hay evidencia de cambio de configuración reciente. ¿Cómo se clasifica y prioriza este incidente?",
+            "options": [
+              {"id": "degradation-high", "label": "Incidente de degradación de servicio, prioridad alta: afecta una función crítica para clientes con porcentaje significativo de fallas"},
+              {"id": "request-low", "label": "Requerimiento de servicio, prioridad baja: los usuarios pueden esperar y no hay interrupción total"},
+              {"id": "problem-unknown", "label": "Problema de causa desconocida, prioridad media: se busca causa subyacente sin evidencia todavía"}
+            ],
+            "correct_option": "degradation-high",
+            "feedback_by_option": {
+              "degradation-high": "Correcto: hay interrupción parcial de una función crítica, hay porcentaje cuantificado de fallas y hay usuarios afectados, lo que justifica prioridad alta.",
+              "request-low": "Incorrecto: no es un requerimiento, porque hay interrupción no planificada del servicio existente.",
+              "problem-unknown": "Incorrecto: un problema busca causa subyacente de incidentes repetidos; este es un incidente activo que requiere atención inmediata."
+            }
+          },
+          "independent_practice": {
+            "id": "support-incident-analysis-independent-report",
+            "type": "incident_report",
+            "title": "Documentar un incidente con hipótesis y evidencia",
+            "instructions": "Completa el informe separado por observaciones, hipótesis, datos faltantes y siguiente paso. No affirmes una causa sin evidencia.",
+            "prompt": "Un procesador de pagos muestra timeouts intermitentes. Dos servicios internos responden normalmente; un servicio externo de validación presenta respuestas lentas en una parte de las solicitudes. Documenta qué se observó, qué hipótesis se construyen, qué falta y cuál es el siguiente paso.",
+            "fields": [
+              {"id": "incident_type", "label": "Tipo de incidente", "type": "select", "options": [{"id": "degradation", "label": "Degradación de servicio"}, {"id": "outage", "label": "Interrupción total"}, {"id": "request", "label": "Requerimiento de servicio"}]},
+              {"id": "priority", "label": "Prioridad", "type": "select", "options": [{"id": "high", "label": "Alta"}, {"id": "medium", "label": "Media"}, {"id": "low", "label": "Baja"}]},
+              {"id": "primary_hypothesis", "label": "Hipótesis principal", "type": "select", "options": [{"id": "external-slow", "label": "Servicio externo responde lento"}, {"id": "database-slow", "label": "Base de datos interna lenta"}, {"id": "network-loss", "label": "Pérdida de paquetes de red"}]},
+              {"id": "cause_status", "label": "Estado de la causa", "type": "select", "options": [{"id": "unconfirmed", "label": "Causa no confirmada; evidencia parcial"}, {"id": "confirmed", "label": "Causa confirmada"}, {"id": "discarded", "label": "Causa descartada"}]},
+              {"id": "next_step", "label": "Siguiente paso", "type": "select", "options": [{"id": "escalate", "label": "Escalar al responsable del servicio externo con tiempos de respuesta y ventana"}, {"id": "monitor", "label": "Seguir monitoreando sin intervenir"}, {"id": "restart", "label": "Reiniciar el servicio interno inmediatamente"}]},
+              {"id": "impact", "label": "Impacto observado", "type": "select", "options": [{"id": "partial-transactions", "label": "Algunas transacciones de pago fallan o se retrasan; alcance parcial"}, {"id": "all-transactions", "label": "Todas las transacciones fallan"}, {"id": "no-impact", "label": "Sin impacto observable"}]},
+              {"id": "summary", "label": "Resumen técnico con evidencias, hipótesis y alcance", "type": "textarea", "max_length": 500}
+            ],
+            "accepted_answer": {"incident_type": "degradation", "priority": "high", "primary_hypothesis": "external-slow", "cause_status": "unconfirmed", "next_step": "escalate", "impact": "partial-transactions"},
+            "required_terms": ["timeout", "servicio externo", "evidencia"],
+            "correct_feedback": "Informe aceptado: distingue el síntoma (timeout), la hipótesis (servicio externo lento), declara la causa no confirmada y propone escalamiento con evidencia.",
+            "feedback_by_field": {
+              "incident_type": "El escenario describe degradación, no interrupción total ni requerimiento.",
+              "priority": "Una función crítica de clientes con fallas cuantificables justifica prioridad alta.",
+              "primary_hypothesis": "El servicio externo con respuestas lentas es la hipótesis mejor sustentada por la evidencia descrita.",
+              "cause_status": "La evidencia es parcial; no se puede afirmar que la causa esté confirmada ni descartada.",
+              "next_step": "Escalar al responsable externo con datos concretos es el siguiente paso seguro.",
+              "impact": "El impacto es parcial: algunas transacciones se ven afectadas, no todas.",
+              "summary": "El resumen debe mencionar timeout, servicio externo y evidencia, con al menos 30 caracteres."
+            }
+          },
+          "verification": "El informe se valida en el servidor contra los campos estructurados y los términos requeridos. Los intentos y comentarios quedan registrados. No se consulta ningún servicio externo real.",
+          "common_errors": [
+            {"error": "Confundir síntoma con causa.", "cause": "Un timeout es un síntoma, no una causa; la causa puede ser red, aplicación o dependencia externa.", "recovery": "Registra el síntoma observado y construye hipótesis separadas que requieran evidencia."},
+            {"error": "Afirmar una hipótesis como causa confirmada.", "cause": "La proximidad temporal o la plausibilidad no sustituyen la evidencia correlacionada.", "recovery": "Etiqueta la causa como no confirmada hasta que exista evidencia que la valide."},
+            {"error": "Escalar sin datos concretos.", "cause": "Un escalamiento sin evidencia obliga al receptor a repetir la investigación desde cero.", "recovery": "Adjunta tiempos, ventanas, identificadores y señales observadas al escalar."}
+          ],
+          "assessment": {
+            "id": "support-incident-analysis-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "ia1", "prompt": "Un servicio reporta tiempo de respuesta alto, pero no hay fallas totales. ¿Qué es esto en términos de incidente?", "options": [{"id": "degradation", "label": "Degradación del servicio"}, {"id": "outage", "label": "Interrupción total del servicio"}, {"id": "request", "label": "Requerimiento de servicio"}], "correct_option": "degradation", "feedback_by_option": {"degradation": "Correcto: el servicio sigue operando pero con calidad reducida.", "outage": "Una interrupción total implica que el servicio no responde en absoluto.", "request": "Un requerimiento pide un cambio o servicio nuevo, no reporta degradación."}},
+              {"id": "ia2", "prompt": "¿Qué distingue una hipótesis de una causa confirmada?", "options": [{"id": "evidence", "label": "Una causa confirmada cuenta con evidencia correlacionada; una hipótesis es una explicación posible sin confirmar"}, {"id": "speed", "label": "Una hipótesis se formula más rápido que una causa confirmada"}, {"id": "certainty", "label": "Una causa confirmada es siempre cierta; una hipótesis nunca lo es"}], "correct_option": "evidence", "feedback_by_option": {"evidence": "Correcto: la diferencia está en la evidencia que la respalda, no en la velocidad ni en la certeza absoluta.", "speed": "La rapidez de formulación no distingue una hipótesis de una causa confirmada.", "certainty": "Una causa confirmada requiere criterio verificable, no solo certeza subjetiva."}},
+              {"id": "ia3", "prompt": "Un incidente afecta al 5 % de las transacciones de pago. ¿Cómo debe describirse el alcance?", "options": [{"id": "partial", "label": "Alcance parcial: un porcentaje concreto de transacciones, no la totalidad"}, {"id": "total", "label": "Alcance total: todas las transacciones están afectadas"}, {"id": "none", "label": "Sin alcance: no hay impacto observable"}], "correct_option": "partial", "feedback_by_option": {"partial": "Correcto: el 5 % es un alcance parcial y cuantificado.", "total": "El 5 % no representa la totalidad de las transacciones.", "none": "El 5 % de transacciones afectadas sí constituye un impacto observable."}},
+              {"id": "ia4", "prompt": "¿Cuándo es apropiado escalar un incidente a otro equipo?", "options": [{"id": "with-evidence", "label": "Cuando se cuenta con evidencia, hipótesis descartadas, datos faltantes y siguiente paso definido"}, {"id": "immediately", "label": "Inmediatamente, sin investigar, para que otro equipo lo resuelva"}, {"id": "never", "label": "Nunca; el equipo de soporte debe resolver todo internamente"}], "correct_option": "with-evidence", "feedback_by_option": {"with-evidence": "Correcto: el escalamiento eficiente incluye lo observado, lo descartado, lo que falta y el siguiente paso.", "immediately": "Escalar sin investigación transfiere trabajo sin valor agregado y sin contexto.", "never": "Algunos incidentes requieren equipos especializados o con acceso autorizado a componentes externos."}},
+              {"id": "ia5", "prompt": "Un log muestra ERROR repetido y una alerta cercana en el tiempo. ¿Qué se puede afirmar?", "options": [{"id": "hypothesis", "label": "Existe una hipótesis temporal que requiere correlación adicional; no se confirma causalidad"}, {"id": "confirmed", "label": "La alerta confirma que el ERROR fue causado por el evento asociado"}, {"id": "unrelated", "label": "El ERROR y la alerta son definitivamente independientes"}], "correct_option": "hypothesis", "feedback_by_option": {"hypothesis": "Correcto: la proximidad temporal justifica investigar, pero no demuestra relación causal por sí sola.", "confirmed": "La coincidencia temporal no es evidencia suficiente para confirmar causalidad.", "unrelated": "Tampoco hay evidencia suficiente para descartar relación; se requiere correlación."}}
+            ],
+            "review_topics": {
+              "ia1": "Diferenciación de tipos de incidente",
+              "ia2": "Hipótesis frente a causa confirmada",
+              "ia3": "Alcance e impacto cuantificado",
+              "ia4": "Escalamiento con evidencia",
+              "ia5": "Correlación temporal y causalidad"
+            }
+          }
+        }
+      ]
+    }
+  ],
   "project": null
 }
