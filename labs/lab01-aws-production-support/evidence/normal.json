@@ -1,13 +1,18 @@
 {
-  "archivo": "C:\\dev\\academyLab\\labs\\lab01-aws-production-support\\data\\test\\normal.log",
+  "archivo": "C:\\dev\\aws-cloud-academy\\labs\\lab01-aws-production-support\\data\\test\\normal.log",
+  "cantidad_eventos": 10,
   "total_eventos_parseados": 10,
+  "cantidad_operaciones_unicas": 8,
   "lineas_no_parseadas": 0,
+  "cantidad_lineas_no_parseadas": 0,
   "conteo_por_estado": {
     "OK": 4,
     "ERROR": 3,
     "PENDIENTE": 3
   },
   "operaciones_unicas": 8,
+  "cantidad_operaciones_error": 3,
+  "cantidad_operaciones_pendiente": 3,
   "operaciones_error": {
     "OP-1002": {
       "eventos": 1,

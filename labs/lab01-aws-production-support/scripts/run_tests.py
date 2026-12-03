@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent.parent
@@ -87,6 +88,38 @@ def test_multi_event():
     return True
 
 
+def test_duplicate_operation_metrics():
+    with tempfile.TemporaryDirectory(prefix="lab01-limit-test-") as temp_dir:
+        log = Path(temp_dir) / "duplicate.log"
+        log.write_text(
+            '2026-11-23T10:00:00Z level=ERROR id_operacion=OP-X cliente=NOVA estado=ERROR importe=10.00 causa="fallo uno"\n'
+            '2026-11-23T10:01:00Z level=ERROR id_operacion=OP-X cliente=NOVA estado=ERROR importe=10.00 causa="fallo dos"\n'
+            '2026-11-23T10:02:00Z level=PENDIENTE id_operacion=OP-X cliente=NOVA estado=PENDIENTE importe=10.00 causa="espera"\n',
+            encoding="utf-8",
+        )
+        r = run(["-i", str(log)])
+        assert r.returncode == 0
+        assert "Eventos parseados: 3" in r.stdout
+        assert "Operaciones unicas: 1" in r.stdout
+        assert "Operaciones con ERROR: 1" in r.stdout
+        assert "Operaciones PENDIENTE: 1" in r.stdout
+    return True
+
+
+def test_incomplete_records():
+    with tempfile.TemporaryDirectory(prefix="lab01-limit-test-") as temp_dir:
+        log = Path(temp_dir) / "incomplete.log"
+        log.write_text(
+            "2026-11-23T10:00:00Z level=ERROR id_operacion=OP-X estado=ERROR importe=10.00\n"
+            "2026-11-23T10:01:00Z level=ERROR id_operacion= estado=ERROR importe=cliente causa=incompleta\n",
+            encoding="utf-8",
+        )
+        r = run(["-i", str(log)])
+        assert r.returncode == 0
+        assert "Lineas no parseadas: 2" in r.stdout
+    return True
+
+
 def main():
     tests = [
         ("normal", test_normal),
@@ -97,6 +130,8 @@ def main():
         ("invalid_imports", test_invalid_imports),
         ("unknown_states", test_unknown_states),
         ("multi_event", test_multi_event),
+        ("duplicate_operation_metrics", test_duplicate_operation_metrics),
+        ("incomplete_records", test_incomplete_records),
     ]
     passed = 0
     failed = 0

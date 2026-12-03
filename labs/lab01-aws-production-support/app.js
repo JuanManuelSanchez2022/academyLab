@@ -6,6 +6,7 @@ const elements = {
   uniqueOps: document.getElementById("unique-ops"),
   invalidLines: document.getElementById("invalid-lines"),
   errors: document.getElementById("errors"),
+  pending: document.getElementById("pending"),
   testsStatus: document.getElementById("tests-status"),
   fileSelect: document.getElementById("file-select"),
   analyzeButton: document.getElementById("analyze-btn"),
@@ -61,6 +62,9 @@ function setSummary(data) {
   elements.uniqueOps.textContent = data.operaciones_unicas ?? "-";
   elements.invalidLines.textContent = data.lineas_no_parseadas ?? "-";
   elements.errors.textContent = Object.keys(data.operaciones_error || {}).length;
+  elements.pending.textContent =
+    data.cantidad_operaciones_pendiente ??
+    Object.keys(data.operaciones_pendiente || {}).length;
 }
 
 function showAnalysis(result) {

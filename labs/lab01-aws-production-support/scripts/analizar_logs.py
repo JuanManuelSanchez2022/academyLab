@@ -67,10 +67,15 @@ def analyze(path):
 
     resumen = {
         "archivo": str(path),
+        "cantidad_eventos": len(events),
         "total_eventos_parseados": len(events),
+        "cantidad_operaciones_unicas": len(by_operacion),
         "lineas_no_parseadas": len(parse_errors),
+        "cantidad_lineas_no_parseadas": len(parse_errors),
         "conteo_por_estado": dict(by_estado),
         "operaciones_unicas": len(by_operacion),
+        "cantidad_operaciones_error": len(error_ops),
+        "cantidad_operaciones_pendiente": len(pendiente_ops),
         "operaciones_error": error_ops,
         "operaciones_pendiente": pendiente_ops,
         "importe_total_eventos_error": importe_error,
@@ -87,6 +92,8 @@ def print_summary(resumen):
     print(f"Archivo: {resumen['archivo']}")
     print(f"Eventos parseados: {resumen['total_eventos_parseados']}")
     print(f"Operaciones unicas: {resumen['operaciones_unicas']}")
+    print(f"Operaciones con ERROR: {resumen['cantidad_operaciones_error']}")
+    print(f"Operaciones PENDIENTE: {resumen['cantidad_operaciones_pendiente']}")
     print(f"Lineas no parseadas: {resumen['lineas_no_parseadas']}")
     print("\nConteo por estado:")
     for estado, cnt in sorted(resumen["conteo_por_estado"].items()):
