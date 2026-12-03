@@ -113,6 +113,38 @@ window.LINUX_COURSE_MODULES = [
   },
   {
     "number": 8,
+    "id": "sistema",
+    "title": "Sistema y recursos",
+    "explanation": "Reconocer kernel, arquitectura, disco y memoria en Ubuntu sin cambiar componentes del sistema.",
+    "concepts": ["df", "du", "free", "uname"],
+    "exercises": [
+      {
+        "title": "Recolectar contexto de recursos",
+        "task": "Consultar información real de kernel, disco, tamaño del workspace y memoria.",
+        "commands": ["uname -r", "df -h", "du -sh", "free -h"],
+        "expected": "Los datos devueltos corresponden a Ubuntu real y al workspace del ejercicio.",
+        "verification": "Verificar que uname, df, du y free producen resultados reales y acotados."
+      }
+    ]
+  },
+  {
+    "number": 9,
+    "id": "red",
+    "title": "Conectividad básica",
+    "explanation": "Comprobar loopback, interfaces, sockets y respuesta HTTP sin modificar DNS ni firewall.",
+    "concepts": ["ping", "curl", "ss", "ip"],
+    "exercises": [
+      {
+        "title": "Diagnosticar conectividad local",
+        "task": "Usar ping, ip, ss y curl sobre loopback y la API local.",
+        "commands": ["ping -c1 127.0.0.1", "ip -brief address show", "ss -tunl", "curl http://127.0.0.1:8765/api/health"],
+        "expected": "Se distinguen alcance local, interfaces, sockets y respuesta del servicio.",
+        "verification": "Confirmar las respuestas reales sin cambiar configuración de red."
+      }
+    ]
+  },
+  {
+    "number": 10,
     "id": "logs-support",
     "title": "Logs y troubleshooting",
     "explanation": "Filtrar registros locales de práctica y relacionar patrones de error con el diagnóstico de Production Support del LAB 01 AWS. No se leerán logs privados de Windows ni logs de sistema fuera del alcance permitido.",
