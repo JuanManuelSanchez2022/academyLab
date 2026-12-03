@@ -6,7 +6,7 @@ La ruta Básica de Cloud / Production Support incluye cursos disponibles de SQL,
 AWS, Production Support, Redes y Python. Cada módulo tiene objetivo,
 explicación, ejemplo resuelto, práctica guiada e independiente, verificación,
 troubleshooting y evaluación. AWS Básico contiene seis módulos y su último
-módulo evalúa un incidente integrador. Linux tiene siete módulos y 14 prácticas
+módulo evalúa un incidente integrador. Linux tiene nueve módulos y 18 prácticas
 de comandos predefinidos; su disponibilidad depende de comprobar Ubuntu en WSL 2,
 un usuario no root y las herramientas requeridas. Hasta esa comprobación no se
 ejecutan prácticas ni se otorga la competencia operativa.
@@ -76,7 +76,7 @@ procesamiento Python, conectividad conceptual, referencia de observabilidad e
 informe. Requiere competencias aprobadas de Redes, SQL, AWS, Python y Production
 Support antes de aceptar un intento. Los criterios verificables disponibles no
 sustituyen el requisito Linux real. También requiere una competencia Linux
-otorgada después de los siete módulos y comandos reales. El servidor ejecuta
+otorgada después de los nueve módulos y comandos reales. El servidor ejecuta
 grep sobre una copia del log del proyecto, compara los identificadores con la
 entrega y conserva su salida como evidencia. El proyecto no se aprueba por tener
 un puntaje alto si falta cualquiera de esos criterios críticos.

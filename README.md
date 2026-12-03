@@ -12,7 +12,8 @@ escenarios y datos sintéticos; no se conecta a cuentas AWS.
 
 Requisitos: Windows, Python 3.12 en
 `C:\Users\juan\AppData\Local\Programs\Python\Python312\python.exe` y Ubuntu
-24.04 en WSL 2 para las prácticas Linux. No se requieren paquetes Python
+26.04.1 LTS en WSL 2 para las prácticas Linux. Ubuntu 24.04 puede conservarse
+como distribución secundaria. No se requieren paquetes Python
 adicionales, Docker ni credenciales AWS.
 
 ## Estado de la ruta Básica
@@ -22,8 +23,8 @@ adicionales, Docker ni credenciales AWS.
 - **AWS Básico:** seis módulos, desde Cloud Computing hasta un escenario
   integrador de S3, IAM y observabilidad. Es formación conceptual con fixtures
   sintéticos; no accede a AWS ni modifica recursos.
-- **Linux:** verificado con Ubuntu 24.04 en WSL 2 el 19/11/2026. Tiene siete
-  módulos y 14 prácticas ejecutadas en Ubuntu real mediante una allowlist fija;
+- **Linux:** verificado con Ubuntu 26.04.1 en WSL 2 el 23/11/2026. Tiene nueve
+  módulos y 18 prácticas ejecutadas en Ubuntu real mediante una allowlist fija;
   no se aceptan comandos libres del navegador.
 - **Proyecto integrador Básico:** exige las competencias disponibles previas.
   Se verificó el análisis Linux real con grep; su aprobación definitiva depende

@@ -77,7 +77,7 @@ Catálogos:
 - web/catalog/linux_basic.json: módulos, prácticas y evaluaciones Linux.
 
 Linux:
-- web/linux_runtime.py usa WSL y Ubuntu-24.04.
+- web/linux_runtime.py usa WSL y Ubuntu 26.04.1 como distribución preferida.
 - Solo ejecuta identificadores allowlisted y scripts fijos.
 - El navegador no puede enviar comandos libres.
 - Los ejercicios usan directorios aislados bajo /home/juan/academyLab.
@@ -89,7 +89,7 @@ Pruebas:
 Dependencias externas:
 - Ninguna dependencia Python externa obligatoria.
 - Python 3.12 indicado en C:\Users\juan\AppData\Local\Programs\Python\Python312.
-- WSL 2 y Ubuntu 24.04 son requeridos por Linux real.
+- WSL 2 y Ubuntu 26.04.1 son requeridos por Linux real.
 - Git no estaba instalado al auditar. No existe todavía un repositorio local.
 
 5. ESTRUCTURA IMPORTANTE
@@ -133,7 +133,7 @@ Verificado y funcional:
 - Catálogo estructurado por ruta y nivel.
 - Intermedio y Avanzado bloqueados por prerrequisitos.
 - Cursos Básicos disponibles: Redes, SQL, AWS, Python y Production Support.
-- Linux disponible y ejecutable con Ubuntu 24.04 real en WSL 2.
+- Linux disponible y ejecutable con Ubuntu 26.04.1 real en WSL 2.
 - LAB 01 operativo bajo demanda y aislamiento de sus pruebas.
 - Progreso SQLite por sesión local.
 - Intentos ilimitados con historial.
@@ -183,8 +183,8 @@ Las pruebas web de plataforma dieron 28/28 OK después de incorporar Ubuntu
 evaluaciones, bloqueo de Linux, rechazo de comandos de navegador y criterio
 Linux del proyecto.
 
-Las 14 prácticas Linux allowlisted fueron ejecutadas realmente en Ubuntu
-24.04/WSL 2 y dieron PASS en la auditoría. El análisis integrador real de
+Las 18 prácticas Linux allowlisted fueron ejecutadas realmente en Ubuntu
+26.04.1/WSL 2 y dieron PASS en la auditoría. El análisis integrador real de
 grep encontró PX-510 y PX-513 como ERROR y PX-511 como PENDIENTE.
 
 No se realizaron operaciones AWS ni modificaciones en recursos reales.
@@ -220,7 +220,7 @@ Completado y probado:
 - Servidores locales y restricción 127.0.0.1.
 - LAB 01 y sus ocho pruebas.
 - Persistencia SQLite básica.
-- Linux real con 14 prácticas y análisis integrador real.
+- Linux real con 18 prácticas y análisis integrador real.
 - Pruebas unitarias y de API educativas.
 
 En desarrollo:
@@ -236,7 +236,7 @@ Pendiente:
 - Identidad multiusuario.
 
 La infraestructura de Linux pasó de pendiente a disponible después de verificar
-Ubuntu-24.04 y WSL 2. No se debe marcar una competencia Linux aprobada por el
+Ubuntu 26.04.1 y WSL 2. No se debe marcar una competencia Linux aprobada por el
 entorno solamente: requiere completar las prácticas y evaluaciones del alumno.
 
 10. OBJETIVOS FUTUROS
@@ -269,7 +269,7 @@ entorno solamente: requiere completar las prácticas y evaluaciones del alumno.
 12. CÓMO CONTINUAR
 
 Instalar/usar:
-- Windows 10/11, Python 3.12, WSL 2 y Ubuntu 24.04.
+- Windows 10/11, Python 3.12, WSL 2 y Ubuntu 26.04.1.
 - Doble clic en labs\lab01-aws-production-support\iniciar_web.bat.
 - Abrir http://127.0.0.1:8765.
 - Detener con labs\lab01-aws-production-support\detener_web.bat.

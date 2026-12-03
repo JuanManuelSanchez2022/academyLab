@@ -75,9 +75,9 @@ Fundamentos de AWS, IAM, S3, Observabilidad e Integracion de soporte.
 AWS es conceptual, usa escenarios sinteticos y no accede a una cuenta. Redes no
 ejecuta diagnosticos reales.
 
-Linux aparece como Pendiente de entorno hasta que el servidor verifique Ubuntu
+Linux aparece disponible cuando el servidor verifica Ubuntu real
 en WSL 2, un usuario no root y las herramientas requeridas. El curso integrado
-tiene siete modulos y 14 practicas predefinidas. Sus acciones se ejecutan en
+tiene nueve modulos y 18 practicas predefinidas. Sus acciones se ejecutan en
 Ubuntu real mediante el backend; no se aceptan comandos del navegador. La ruta
 Basica completa y su proyecto integrador no se consideran aprobados mientras
 falte la competencia Linux demostrada.
@@ -196,10 +196,10 @@ esta en web\linux_runtime.py.
 Estado verificado el 2026-11-19:
 - Windows 10 Pro 22H2, compilacion 19045.
 - WSL 2 operativo.
-- Distribucion Ubuntu-24.04 disponible y predeterminada.
+- Distribucion Ubuntu 26.04.1 disponible como Ubuntu y WSL 2 operativo.
 - Usuario Linux juan, UID 1000, HOME /home/juan.
 - Kernel WSL 2 6.18.58.1-microsoft-standard-WSL2.
-- Las 14 practicas allowlisted dieron PASS al ejecutarlas en Ubuntu real.
+- Las 18 practicas allowlisted dieron PASS al ejecutarlas en Ubuntu real.
 - El analisis integrador real con grep encontro PX-510 y PX-513 como ERROR y
   PX-511 como PENDIENTE.
 
