@@ -797,3 +797,16 @@ main {
   background: #0d1726;
 }
 .activity-card--terminal { display: contents; }
+
+/* Environment Switch */
+.env-switch{display:flex;align-items:center;gap:.6rem;padding:.6rem .8rem;border:1px solid #d0d7de;border-radius:.5rem;background:#fff;font-size:.9rem;margin:.5rem 0}
+.env-dot{width:.8rem;height:.8rem;border-radius:50%;background:#8b949e;display:inline-block}
+.env-online .env-dot{background:#2da44e}
+.env-starting .env-dot{background:#d4a72c}
+.env-error .env-dot{background:#cf222e}
+.env-offline .env-dot{background:#cf222e}
+.env-remaining{font-variant-numeric:tabular-nums;font-weight:600}
+.env-switch button{margin-left:auto;padding:.25rem .6rem;border:1px solid #d0d7de;border-radius:.35rem;background:#f6f8fa;cursor:pointer}
+.env-type{margin-left:auto;padding:.2rem .4rem;border:1px solid #d0d7de;border-radius:.35rem;background:#fff}
+.env-warning{display:flex;align-items:center;gap:.6rem;padding:.5rem .8rem;border:1px solid #d4a72c;border-radius:.5rem;background:#fff8c5;font-size:.9rem;margin:.4rem 0}
+.env-warning button{margin-left:auto;padding:.25rem .6rem;border:1px solid #d4a72c;border-radius:.35rem;background:#fff;cursor:pointer}

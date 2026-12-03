@@ -22,6 +22,8 @@ from urllib.parse import parse_qs, urlparse
 
 import learning_service
 import progress_store
+from environment_adapters import Lab01EnvironmentAdapter, default_registry
+from environment_manager import EnvironmentSessionManager
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +69,7 @@ STATIC_FILES = {
     "/projects/support-basic/": (WEB_DIR / "courses" / "basic-project.html", "text/html; charset=utf-8"),
     "/progress/": (WEB_DIR / "courses" / "progress.html", "text/html; charset=utf-8"),
     "/assets/platform.css": (WEB_DIR / "assets" / "platform.css", "text/css; charset=utf-8"),
+    "/assets/environment_switch.js": (WEB_DIR / "assets" / "environment_switch.js", "text/javascript; charset=utf-8"),
     "/catalog/learning_catalog.json": (
         WEB_DIR / "catalog" / "learning_catalog.json",
         "application/json; charset=utf-8",
@@ -116,6 +119,7 @@ _pending_sessions = {}
 _last_activity = None
 _lab_process = None
 _verified_lab_pid = None
+_environment_manager = None
 _stop_supervisor = threading.Event()
 _shutdown_requested = threading.Event()
 
@@ -336,6 +340,8 @@ def _expire_sessions(now):
     expired = [key for key, seen in _sessions.items() if now - seen >= IDLE_TIMEOUT_SECONDS]
     for key in expired:
         del _sessions[key]
+        if _environment_manager is not None:
+            _environment_manager.remove_legacy("aws-production-support", "lab01", key[0])
 
     pending_ttl = min(60, IDLE_TIMEOUT_SECONDS)
     expired_pending = [
@@ -344,6 +350,8 @@ def _expire_sessions(now):
     ]
     for session_id in expired_pending:
         del _pending_sessions[session_id]
+        if _environment_manager is not None:
+            _environment_manager.remove_legacy("aws-production-support", "lab01", session_id)
 
 
 def _active_session_count():
@@ -611,6 +619,25 @@ class Handler(BaseHTTPRequestHandler):
                 payload = _status_payload()
             self._send(200, payload)
             return
+        if path == "/api/environment/status":
+            learner_id, _ = self._learner_session()
+            if not learner_id:
+                self._send(401, {"ok": False, "error": "Inicia el perfil local antes de consultar el entorno."})
+                return
+            query = parse_qs(urlparse(self.path).query)
+            course_id = query.get("course_id", [None])[0]
+            session_id = query.get("session_id", [None])[0]
+            environment_type = query.get("environment_type", [None])[0]
+            if course_id and not progress_store.course_is_enrolled(learner_id, course_id):
+                self._send(403, {"ok": False, "error": "No tienes acceso a este curso."})
+                return
+            if _environment_manager is None:
+                self._send(503, {"ok": False, "error": "El administrador de entornos no está disponible."})
+                return
+            status = _environment_manager.status(learner_id, session_id, course_id, environment_type)
+            status["environments"] = _environment_manager.registry.environments_for_course(course_id) if course_id else []
+            self._send(200, {"ok": True, **status})
+            return
         self._send(404, {"error": "No encontrado"})
 
     def do_POST(self):
@@ -618,7 +645,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, {"ok": False, "error": "Solo se permiten solicitudes locales."})
             return
         path = urlparse(self.path).path
-        is_learning_request = path.startswith("/api/learning/")
+        is_learning_request = path.startswith("/api/learning/") or path.startswith("/api/environment/")
         allowed_ports = (
             {PORT}
             if is_learning_request or path in {"/api/lab/start", "/api/lab/manual-stop", "/api/platform/shutdown"}
@@ -659,6 +686,26 @@ class Handler(BaseHTTPRequestHandler):
                     result = learning_service.submit_terminal_command(payload)
                 elif path == "/api/learning/validate-terminal-exercise":
                     result = learning_service.validate_terminal_exercise(payload)
+                elif path.startswith("/api/environment/"):
+                    if _environment_manager is None:
+                        raise ValueError("El administrador de entornos no está disponible.")
+                    course_id = payload.get("course_id")
+                    if course_id and not progress_store.course_is_enrolled(learner_id, course_id):
+                        raise progress_store.LearningAccessError("No tienes acceso a este curso.")
+                    if path == "/api/environment/start":
+                        session = _environment_manager.start(learner_id, course_id, payload.get("environment_type"))
+                        result = _environment_manager._serialize(session)
+                    elif path == "/api/environment/renew":
+                        result = _environment_manager.renew(learner_id, payload.get("session_id"))
+                    elif path == "/api/environment/heartbeat":
+                        result = _environment_manager.heartbeat(learner_id, payload.get("session_id"))
+                    elif path == "/api/environment/activity":
+                        result = _environment_manager.activity(learner_id, payload.get("session_id"))
+                    elif path == "/api/environment/stop":
+                        result = _environment_manager.stop(learner_id, payload.get("session_id"))
+                    else:
+                        self._send(404, {"ok": False, "error": "Ruta de entorno no encontrada."})
+                        return
                 else:
                     self._send(404, {"ok": False, "error": "Ruta de aprendizaje no encontrada."})
                     return
@@ -682,6 +729,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 session_id = str(uuid.uuid4())
                 _pending_sessions[session_id] = time.monotonic()
+                if _environment_manager is not None:
+                    _environment_manager.add_legacy("aws-production-support", "lab01", session_id)
                 self._send(200, {
                     "ok": True,
                     "message": message,
@@ -725,6 +774,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 del _sessions[key]
                 _expire_sessions(time.monotonic())
+                if _environment_manager is not None:
+                    _environment_manager.remove_legacy("aws-production-support", "lab01", key[0])
                 remaining = _active_session_count()
                 pending = len(_pending_sessions)
                 if remaining or pending:
@@ -799,6 +850,20 @@ def main():
 
     learning_service.validate_catalog()
     progress_store.initialize()
+    global _environment_manager
+    registry = default_registry()
+    registry.register(
+        Lab01EnvironmentAdapter(
+            lambda: _start_lab_locked(),
+            lambda: _stop_lab_locked(),
+            lambda: (
+                _lab_health() is not None
+                and _registered_lab_pid(validate_process=True) is not None
+                and _port_is_open(LAB_PORT)
+            ),
+        )
+    )
+    _environment_manager = EnvironmentSessionManager(registry=registry)
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     PLATFORM_PID_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -819,6 +884,8 @@ def main():
     finally:
         _stop_supervisor.set()
         supervisor.join(timeout=3)
+        if _environment_manager is not None:
+            _environment_manager.stop_supervisor()
         with _lock:
             if _registered_lab_pid() is not None:
                 stopped, message = _stop_lab_locked()

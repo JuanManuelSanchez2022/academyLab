@@ -54,6 +54,8 @@
       <p class="empty">Cargando contenido educativo...</p>
     </section>
 
+    <section id="environment-switch" class="environment-switch" hidden aria-label="Estado del entorno de ejecución"></section>
+
     <section id="terminal-section" class="terminal-section" hidden aria-label="Terminal interactiva Linux">
       <div class="terminal-card">
         <div class="terminal-header">
@@ -94,6 +96,16 @@
     <p>Aprendizaje local · <code>127.0.0.1</code></p>
   </footer>
   <script src="/learning/common.js"></script>
+  <script src="/assets/environment_switch.js"></script>
   <script src="/learning/course.js"></script>
+  <script>
+    window.addEventListener("DOMContentLoaded", function () {
+      var courseId = window.location.pathname.split("/").filter(Boolean)[1] || "linux";
+      var container = document.getElementById("environment-switch");
+      if (container && window.EnvironmentSwitch) {
+        new window.EnvironmentSwitch(container, courseId);
+      }
+    });
+  </script>
 </body>
 </html>
