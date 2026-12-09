@@ -313,7 +313,7 @@ async function terminalValidateExercise() {
     const { progress } = await window.learningClient.requestJson("/api/learning/progress");
     renderProgress(progress);
     if (result.passed) {
-      terminalAppendOutput("Ejercicio aprobado: evidencias verificadas en el workspace real.", "success");
+      terminalAppendOutput("Ejercicio aprobado: evidencias verificadas en el filesystem virtual.", "success");
     }
   } catch (error) {
     terminalAppendOutput(`No se pudo validar: ${error.message}`, "error");
@@ -338,7 +338,7 @@ function buildTerminalExercise(module, exercise) {
     terminalResetVisual();
     terminalRefreshStatus();
     terminalHost.hidden = false;
-    terminalHost.querySelector(".terminal-title").textContent = "ubuntu@academy:~$";
+    terminalHost.querySelector(".terminal-title").textContent = "academy@virtual:~$";
     const validateBtn = terminalHost.querySelector("#terminal-validate-btn");
     validateBtn.style.display = "inline-block";
     validateBtn.onclick = () => {

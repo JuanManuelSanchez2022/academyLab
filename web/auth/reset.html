@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <title>Restablecer contraseña | academyLab</title>
+  <link rel="stylesheet" href="/assets/platform.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="academyLab, inicio">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <span>academyLab</span>
+    </a>
+  </header>
+
+  <main class="auth-page">
+    <div class="auth-card">
+      <div id="reset-state" class="reset-state">
+        <h1>Restablecer contraseña</h1>
+        <p class="auth-subtitle">Ingresa tu nueva contraseña.</p>
+
+        <form id="reset-form" novalidate style="display:none;">
+          <div class="form-group">
+            <label for="password">Nueva contraseña</label>
+            <div class="password-field">
+              <input type="password" id="password" name="password" required autocomplete="new-password" minlength="12" maxlength="128">
+              <button type="button" class="password-toggle" aria-label="Mostrar/ocultar contraseña" aria-pressed="false">
+                <span class="eye-open" aria-hidden="true">👁</span>
+                <span class="eye-closed" aria-hidden="true" style="display:none;">🙈</span>
+              </button>
+            </div>
+            <div class="password-requirements" aria-live="polite">
+              <span class="req" data-req="length">Mínimo 12 caracteres</span>
+              <span class="req" data-req="upper">Una mayúscula</span>
+              <span class="req" data-req="lower">Una minúscula</span>
+              <span class="req" data-req="digit">Un número</span>
+              <span class="req" data-req="special">Un símbolo (!@#$%^&*...)</span>
+            </div>
+            <span class="form-error" aria-live="polite"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="confirm_password">Confirmar nueva contraseña</label>
+            <input type="password" id="confirm_password" name="confirm_password" required autocomplete="new-password" minlength="12" maxlength="128">
+            <span class="form-error" aria-live="polite"></span>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--full">Restablecer contraseña</button>
+        </form>
+
+        <div id="reset-loading" class="loading-state">
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Validando enlace...</p>
+        </div>
+
+        <div id="reset-error" class="verify-result verify-result--error" style="display:none;">
+          <div class="verify-icon verify-icon--error" aria-hidden="true">✕</div>
+          <h2>Enlace inválido o expirado</h2>
+          <p id="reset-error-message"></p>
+          <a href="/auth/forgot-password" class="btn btn--primary">Solicitar nuevo enlace</a>
+        </div>
+
+        <div id="reset-success" class="verify-result" style="display:none;">
+          <div class="verify-icon verify-icon--success" aria-hidden="true">✓</div>
+          <h2>Contraseña restablecida</h2>
+          <p>Tu contraseña ha sido actualizada correctamente.</p>
+          <a href="/auth/login" class="btn btn--primary">Iniciar sesión</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand brand--footer" href="/">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <span>academyLab</span>
+    </a>
+    <p>Ruta local de formación técnica · <code>127.0.0.1</code></p>
+  </footer>
+
+  <script src="/auth/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      auth.initResetPasswordForm();
+    });
+  </script>
+</body>
+</html>

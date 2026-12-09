@@ -1,0 +1,91 @@
+{
+  "id": "aws",
+  "title": "AWS",
+  "availability": "available",
+  "competency_id": "aws-intermediate-observability",
+  "environment_required": false,
+  "modules": [
+    {
+      "id": "aws-intermediate-observability",
+      "title": "Observabilidad: CloudWatch logs, métricas y alarmas",
+      "objective": "Interpretar señales de observabilidad sintéticas (logs, métricas, alarmas compuestas) y correlacionarlas con evidencia local sin acceder a AWS real.",
+      "concepts": ["CloudWatch Logs: grupos, streams, filtros", "CloudWatch Metrics: namespaces, dimensiones, estadísticas", "Alarmas simples vs compuestas", "Log Insights (conceptual)", "Correlación multi-senal", "Costo de observabilidad"],
+      "explanation": [
+        "Este módulo profundiza AWS Básico (cloud computing, fundamentos, IAM, S3, observabilidad intro, soporte integración) enfocándose en diagnóstico operativo.",
+        "CloudWatch Logs agrupa logs en log groups y log streams. Los filtros de métrica extraen valores numéricos de logs (ej. contar ERROR por minuto).",
+        "CloudWatch Metrics publica series temporales con namespace, dimensiones (InstanceId, ServiceName) y estadísticas (Average, Sum, Maximum, SampleCount).",
+        "Una alarma simple evalúa una métrica contra umbral. Una alarma compuesta combina varias alarmas con lógica AND/OR (ej. CPU alta Y latencia alta).",
+        "Log Insights permite consultar logs con sintaxis tipo SQL (fields, filter, stats, sort). En este curso se usa conceptualmente con datos sintéticos.",
+        "La correlación multi-senal une: log (ERROR con request_id), métrica (latencia p99), alarma (estado ALARM), y evidencia local (SQL, red, Linux).",
+        "Reutiliza: aws-observability-introduction (logs/métricas/alarmas básicos), aws-support-integration (incidente S3+IAM+CloudWatch), aws-cloud-computing-foundations (modelos de responsabilidad)."
+      ],
+      "worked_example": {
+        "title": "Correlacionar alarma de latencia con log de errores",
+        "steps": [
+          "Alarma sintética: ALARM-102 — Latencia p99 > 5s en API-pagos durante 10 min.",
+          "Métrica: Latency p99 (namespace AWS/ApiGateway, dimensión ApiName=API-pagos) muestra pico a 8.2s.",
+          "Log Insights (sintético): fields @timestamp, @message | filter @message like /ERROR/ | stats count() by bin(5m) muestra 47 ERROR en misma ventana.",
+          "Correlación: request_id en log coincide con trace-id en X-Ray (referencia).",
+          "Hipótesis: proveedor externo de validación tarjetas responde lento (evidencia: log muestra timeout a tarjetas-api).",
+          "Escalamiento: equipo de integración con request_ids, ventana, métrica y log."
+        ],
+        "result": "Alarma + métrica + log + hipótesis fundamentada = escalamiento accionable."
+      },
+      "guided_practice": {
+        "id": "aws-intermediate-guided-alarm-composite",
+        "type": "choice",
+        "title": "Interpretar alarma compuesta y elegir siguiente paso",
+        "instructions": "Escenario sintético. No se accede a consola AWS. Elige basado en evidencia descrita.",
+        "prompt": "Alarma compuesta ALARM-205: (CPU > 80% Y Memory > 85%) O (Latency p99 > 10s). Estado: ALARM. CloudWatch Logs muestra ERROR 'OutOfMemory' en servicio 'processor'. Métrica MemoryUtilization: 92%. CPU: 85%. Latency p99: 3s. ¿Qué indica la evidencia?",
+        "options": [
+          {"id": "memory-pressure", "label": "Presión de memoria confirmada: Memory 92% + OutOfMemory en logs; CPU 85% cumple umbral, ambas condiciones de la primera rama son verdaderas"},
+          {"id": "cpu-bottleneck", "label": "Cuello de botella CPU: la alarma compuesta siempre indica CPU alto"},
+          {"id": "latency-spike", "label": "Pico de latencia: Latency p99 es el indicador principal"}
+        ],
+        "correct_option": "memory-pressure",
+        "feedback_by_option": {
+          "memory-pressure": "Correcto: la rama (CPU>80% Y Memory>85%) se cumple (CPU 85%, Memory 92%); logs confirman OutOfMemory. Latency 3s no dispara (>10s).",
+          "cpu-bottleneck": "Incorrecto: CPU 85% contribuye pero no es la única causa; la alarma compuesta evalúa ambas ramas con AND.",
+          "latency-spike": "Incorrecto: Latency p99=3s no supera umbral de 10s. No es el disparador."
+        }
+      },
+      "independent_practice": {
+        "id": "aws-intermediate-independent-correlation",
+        "type": "incident_report",
+        "title": "Correlacionar múltiples señales CloudWatch",
+        "instructions": "Completa el informe con la evidencia sintética dada. Distingue hechos, hipótesis y datos faltantes.",
+        "prompt": "Señales: (1) ALARM-301: 5xxErrors > 1% en ALB-pagos (5 min). (2) Logs ALB: 47 errores HTTP 502 en misma ventana. (3) Métrica TargetResponseTime p99: 12s (umbral 5s). (4) Logs target (ECS): 'connection timeout to upstream'. (5) No hay cambios de deploy recientes. Documenta.",
+        "fields": [
+          {"id": "primary_alarm", "label": "Alarma principal", "type": "select", "options": [{"id": "alarm-301", "label": "ALARM-301: 5xxErrors en ALB"}, {"id": "target-latency", "label": "TargetResponseTime alto"}, {"id": "target-errors", "label": "Errores 502 en ALB"}]},
+          {"id": "hypothesis", "label": "Hipótesis principal", "type": "select", "options": [{"id": "upstream-timeout", "label": "Target (ECS) no alcanza upstream (timeout)"}, {"id": "alb-misconfig", "label": "ALB mal configurado"}, {"id": "client-bad-request", "label": "Clientes envían peticiones inválidas"}]},
+          {"id": "evidence_support", "label": "Evidencia que respalda", "type": "textarea", "max_length": 300},
+          {"id": "evidence_missing", "label": "Evidencia faltante para confirmar", "type": "textarea", "max_length": 300},
+          {"id": "next_step", "label": "Siguiente paso", "type": "select", "options": [{"id": "check-upstream", "label": "Verificar salud y logs del upstream (servicio dependiente)"}, {"id": "restart-alb", "label": "Reiniciar ALB"}, {"id": "ignore", "label": "Monitorear sin intervenir"}]},
+          {"id": "summary", "label": "Resumen técnico", "type": "textarea", "max_length": 500}
+        ],
+        "accepted_answer": {"primary_alarm": "alarm-301", "hypothesis": "upstream-timeout", "next_step": "check-upstream"},
+        "required_terms": ["5xxErrors", "502", "timeout", "upstream", "TargetResponseTime"],
+        "incorrect_feedback": "Revisa: 502 + timeout a upstream + TargetResponseTime alto = problema en dependencia downstream. ALARM-301 es síntoma; causa hipotética: upstream."
+      },
+      "verification": "El informe se valida contra campos y términos. No se consulta AWS real; todas las señales son sintéticas.",
+      "common_errors": [
+        {"error": "Tratar alarma como causa confirmada", "cause": "ALARM indica umbral superado, no por qué.", "recovery": "Correlaciona métrica, log y dimensión antes de concluir."},
+        {"error": "Ignorar dimensiones de la métrica", "cause": "Una métrica agregada oculta qué instancia/servicio falla.", "recovery": "Siempre revisa dimensiones (ApiName, TargetGroup, InstanceId)."},
+        {"error": "Confundir 502 (bad gateway) con 503 (unavailable)", "cause": "502 tiene múltiples causas posibles: reset de conexión, respuesta inválida del target, fallo de handshake TLS, timeout de conexión. No es exclusivamente 'no pudo conectar'.", "recovery": "Distinguir entre causas posibles y diagnóstico confirmado. 502 = Bad Gateway = ALB recibió respuesta inválida del target; investigar logs del target y ALB."},
+        {"error": "Asumir que Log Insights resuelve todo", "cause": "Log Insights consulta logs; no reemplaza métricas ni alarmas.", "recovery": "Usa cada señal para lo que sirve: logs=detalle, métricas=tendencia, alarmas=umbral."}
+      ],
+      "assessment": {
+        "id": "aws-intermediate-observability-assessment",
+        "type": "conceptual",
+        "questions": [
+          {"id": "ao1", "prompt": "¿Qué extrae un filtro de métrica de CloudWatch Logs?", "options": [{"id": "numeric", "label": "Valores numéricos de patrones en logs (ej. contar ERROR/min)"}, {"id": "logs", "label": "Los logs completos en formato métrica"}, {"id": "alarms", "label": "Las alarmas asociadas al log group"}], "correct_option": "numeric", "feedback_by_option": {"numeric": "Correcto: filtros convierten texto a números para métricas.", "logs": "Los logs quedan en Logs; el filtro crea métrica.", "alarms": "Las alarmas se crean sobre métricas, no logs directos."}},
+          {"id": "ao2", "prompt": "Una alarma compuesta con lógica OR se dispara si:", "options": [{"id": "any", "label": "Cualquiera de las alarmas componentes está en ALARM"}, {"id": "all", "label": "Todas las alarmas componentes están en ALARM"}, {"id": "first", "label": "Solo la primera alarma está en ALARM"}], "correct_option": "any", "feedback_by_option": {"any": "Correcto: OR = cualquiera dispara.", "all": "Eso es AND.", "first": "El orden no importa en OR."}},
+          {"id": "ao3", "prompt": "¿Qué dimensiones son clave para diagnosticar una alarma de API Gateway?", "options": [{"id": "api-stage", "label": "ApiName, Stage, Resource, Method"}, {"id": "instance", "label": "InstanceId, AvailabilityZone"}, {"id": "bucket", "label": "BucketName, StorageType"}], "correct_option": "api-stage", "feedback_by_option": {"api-stage": "Correcto: dimensiones de API Gateway.", "instance": "Esas son de EC2.", "bucket": "Esas son de S3."}},
+          {"id": "ao4", "prompt": "HTTP 502 en ALB puede indicar:", "options": [{"id": "multiple", "label": "Múltiples causas: reset de conexión, respuesta inválida del target, fallo TLS handshake, timeout de conexión"}, {"id": "target-conn", "label": "Solo que ALB no pudo establecer conexión con el target"}, {"id": "target-down", "label": "Target completamente caído"}], "correct_option": "multiple", "feedback_by_option": {"multiple": "Correcto: 502 Bad Gateway tiene varias causas posibles según documentación AWS.", "target-conn": "Incompleto: es una causa posible, no la única.", "target-down": "Target caído suele dar 503 si health check falla."}},
+          {"id": "ao5", "prompt": "¿Por qué correlacionar métrica + log + alarma?", "options": [{"id": "complete", "label": "Métrica da tendencia; log da detalle; alarma da umbral; juntos dan contexto completo"}, {"id": "redundant", "label": "Son redundantes; uno basta"}, {"id": "cost", "label": "Reduce costos de CloudWatch"}], "correct_option": "complete", "feedback_by_option": {"complete": "Correcto: cada señal responde pregunta distinta.", "redundant": "No son redundantes; son complementarias.", "cost": "Correlacionar no reduce costos directos."}}
+        ],
+        "review_topics": {"ao1": "Filtros de métrica en Logs", "ao2": "Alarmas compuestas", "ao3": "Dimensiones por servicio", "ao4": "Códigos HTTP 502 en ALB - causas múltiples", "ao5": "Correlación multi-senal"}
+      }
+    }
+  ]
+}

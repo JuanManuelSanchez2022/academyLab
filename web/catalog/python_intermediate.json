@@ -1,0 +1,77 @@
+{
+  "id": "python",
+  "title": "Python",
+  "availability": "available",
+  "competency_id": "python-intermediate-data",
+  "environment_required": false,
+  "modules": [
+    {
+      "id": "python-intermediate-data",
+      "title": "Procesamiento de datos operativos: logs, CSVs, JSON Lines",
+      "objective": "Leer, filtrar, transformar y correlacionar datos operativos (logs, CSVs, JSON Lines) con Python estándar, sin dependencias externas.",
+      "concepts": ["csv.DictReader / DictWriter", "json.loads línea a línea (JSON Lines)", "re: extracción de campos de logs", "collections.Counter, defaultdict", "datetime: parsing, timezone, delta", "Generadores para streaming", "Correlación Python + SQL + Linux"],
+      "explanation": [
+        "Este módulo extiende Python Básico (fundamentos, estructuras, funciones, archivos, APIs, automatización) para procesamiento de datos operativos.",
+        "JSON Lines (un JSON por línea) es estándar en CloudWatch Logs, Fluentd, Loki. Se procesa línea a línea con json.loads para streaming sin cargar todo en memoria.",
+        "csv.DictReader mapea columnas a diccionarios; DictWriter escribe resultados estructurados.",
+        "re (regex) extrae request_id, timestamp, level, latency de líneas de log no estructuradas.",
+        "collections.Counter cuenta frecuencias (ej. top errors); defaultdict agrupa (ej. errores por hora).",
+        "datetime parsing con fromisoformat o strptime; timezone-aware (UTC); timedelta para ventanas y SLA.",
+        "Generadores (yield) permiten procesar archivos grandes sin OOM; patrón: read → parse → filter → transform → aggregate → write.",
+        "Reutiliza: python-operations-automation (archivos, subprocess), python-apis-integration (requests, JSON), sql-intermediate-investigation (correlación BD), linux-intermediate-troubleshooting (logs Linux)."
+      ],
+      "worked_example": {
+        "title": "Extraer request_ids con ERROR y cruzar con CSV de operaciones mediante tabla de correspondencia",
+        "steps": [
+          "Leer app.log.jsonl línea a línea; cada línea tiene request_id y level.",
+          "Filtrar level == 'ERROR'; recolectar request_ids en set.",
+          "Leer mapping.csv (request_id, id_operacion) para establecer correspondencia.",
+          "Leer operations.csv con csv.DictReader; usar id_operacion del mapping para filtrar.",
+          "Agrupar por cliente; contar operaciones afectadas; escribir incidents.csv con DictWriter.",
+          "Resultado: CSV con cliente, error_count, request_ids para escalamiento."
+        ],
+        "code": "import json, csv\nfrom collections import defaultdict\n\nerror_rids = set()\nwith open('app.log.jsonl') as f:\n    for line in f:\n        try:\n            log = json.loads(line)\n            if log.get('level') == 'ERROR':\n                rid = log.get('request_id')\n                if rid:\n                    error_rids.add(rid)\n        except json.JSONDecodeError:\n            continue\n\nrid_to_opid = {}\nwith open('mapping.csv') as f:\n    reader = csv.DictReader(f)\n    for row in reader:\n        rid_to_opid[row['request_id']] = row['id_operacion']\n\nerror_opids = {rid_to_opid[rid] for rid in error_rids if rid in rid_to_opid}\n\ncliente_errors = defaultdict(list)\nwith open('operations.csv') as f:\n    reader = csv.DictReader(f)\n    for row in reader:\n        if row['id_operacion'] in error_opids:\n            cliente_errors[row['cliente']].append(row['id_operacion'])\n\nwith open('incidents.csv', 'w', newline='') as f:\n    writer = csv.DictWriter(f, fieldnames=['cliente', 'error_count', 'request_ids'])\n    writer.writeheader()\n    for cliente, ids in cliente_errors.items():\n        writer.writerow({'cliente': cliente, 'error_count': len(ids), 'request_ids': ';'.join(ids)})",
+        "result": "incidents.csv listo para adjuntar en ticket de escalamiento."
+      },
+      "guided_practice": {
+        "id": "python-intermediate-guided-jsonl",
+        "type": "code_completion",
+        "title": "Procesar JSON Lines y contar errores por hora",
+        "instructions": "Completa la función para leer JSON Lines, parsear timestamp ISO, agrupar por hora y contar level='ERROR'.",
+        "prompt": "Archivo: logs.jsonl (cada línea: {\"timestamp\": \"2026-01-15T10:05:12Z\", \"level\": \"ERROR\", \"message\": \"...\"}). Devuelve dict {hora: count_ERROR}.",
+        "starter_code": "import json\nfrom collections import Counter\nfrom datetime import datetime\n\ndef errors_per_hour(path):\n    counts = Counter()\n    with open(path) as f:\n        for line in f:\n            # TODO: parse JSON, extraer timestamp y level\n            # TODO: convertir timestamp a hora (YYYY-MM-DD HH:00)\n            # TODO: si level == 'ERROR': counts[hora] += 1\n    return dict(counts)",
+        "solution": "import json\nfrom collections import Counter\nfrom datetime import datetime\n\ndef errors_per_hour(path):\n    counts = Counter()\n    with open(path) as f:\n        for line in f:\n            record = json.loads(line)\n            ts = record['timestamp']\n            level = record['level']\n            dt = datetime.fromisoformat(ts.replace('Z', '+00:00'))\n            hour = dt.strftime('%Y-%m-%d %H:00')\n            if level == 'ERROR':\n                counts[hour] += 1\n    return dict(counts)"
+      },
+      "independent_practice": {
+        "id": "python-intermediate-independent-correlation",
+        "type": "code_completion",
+        "title": "Correlacionar logs (JSONL) + operaciones (CSV) mediante mapping → reporte",
+        "instructions": "Implementa la función completa. Usa solo stdlib. Los logs usan request_id, las operaciones usan id_operacion. Existe mapping.csv (request_id, id_operacion). Genera reporte con cliente, error_count, top_error_message.",
+        "prompt": "Entradas: app.jsonl (timestamp, level, request_id, message), mapping.csv (request_id, id_operacion), ops.csv (id_operacion, cliente, estado). Salida: reporte.csv (cliente, error_count, top_error_message). top_error_message = mensaje ERROR más frecuente para ese cliente.",
+        "starter_code": "import json, csv\nfrom collections import Counter, defaultdict\n\ndef correlate(logs_path, mapping_path, ops_path, out_path):\n    # TODO: 1) Leer logs → map request_id -> (level, message)\n    # TODO: 2) Filtrar ERRORs → set error_rids\n    # TODO: 3) Leer mapping.csv → map request_id -> id_operacion\n    # TODO: 4) Leer ops.csv → map id_operacion -> cliente\n    # TODO: 5) Para cada error_rid: obtener id_operacion, luego cliente, agrupar\n    # TODO: 6) Escribir reporte.csv\n    pass",
+        "solution": "import json, csv\nfrom collections import Counter, defaultdict\n\ndef correlate(logs_path, mapping_path, ops_path, out_path):\n    rid_to_msg = {}\n    error_rids = set()\n    with open(logs_path) as f:\n        for line in f:\n            rec = json.loads(line)\n            rid = rec.get('request_id')\n            level = rec.get('level')\n            msg = rec.get('message', '')\n            if rid and level == 'ERROR':\n                error_rids.add(rid)\n                rid_to_msg[rid] = msg\n    \n    rid_to_opid = {}\n    with open(mapping_path) as f:\n        reader = csv.DictReader(f)\n        for row in reader:\n            rid_to_opid[row['request_id']] = row['id_operacion']\n    \n    op_to_cliente = {}\n    with open(ops_path) as f:\n        reader = csv.DictReader(f)\n        for row in reader:\n            op_to_cliente[row['id_operacion']] = row['cliente']\n    \n    cliente_counter = Counter()\n    cliente_msgs = defaultdict(Counter)\n    for rid in error_rids:\n        if rid in rid_to_opid:\n            opid = rid_to_opid[rid]\n            if opid in op_to_cliente:\n                cliente = op_to_cliente[opid]\n                cliente_counter[cliente] += 1\n                cliente_msgs[cliente][rid_to_msg.get(rid, '')] += 1\n    \n    with open(out_path, 'w', newline='') as f:\n        writer = csv.DictWriter(f, fieldnames=['cliente', 'error_count', 'top_error_message'])\n        writer.writeheader()\n        for cliente, count in cliente_counter.most_common():\n            top_msg = cliente_msgs[cliente].most_common(1)[0][0] if cliente_msgs[cliente] else ''\n            writer.writerow({'cliente': cliente, 'error_count': count, 'top_error_message': top_msg})"
+      },
+      "verification": "El código se ejecuta en sandbox Python con fixtures sintéticos. Se validan salidas CSV/JSON contra esperado. No hay dependencias externas.",
+      "common_errors": [
+        {"error": "Cargar todo el JSONL en memoria", "cause": "Archivos de logs pueden ser GBs; json.load(f) falla.", "recovery": "Procesa línea a línea: for line in f: json.loads(line)."},
+        {"error": "Ignorar timezone en timestamps", "cause": "Mezclar UTC y local rompe correlación temporal.", "recovery": "Siempre parsea a timezone-aware (UTC); usa fromisoformat con Z→+00:00."},
+        {"error": "Regex frágil para extraer campos de log", "cause": "Formato de log cambia; regex rompe.", "recovery": "Prefiere JSON estructurado; si no, regex tolerante y valida extracción."},
+        {"error": "No cerrar archivos / no usar with", "cause": "Fugas de descriptores en procesamiento masivo.", "recovery": "Siempre with open(...); generadores también liberan al agotarse."},
+        {"error": "Asumir equivalencia entre request_id e id_operacion", "cause": "Son identificadores de dominios distintos; no coinciden por defecto.", "recovery": "Usa tabla de correspondencia (mapping) para correlacionar correctamente."}
+      ],
+      "assessment": {
+        "id": "python-intermediate-data-assessment",
+        "type": "conceptual",
+        "questions": [
+          {"id": "pid1", "prompt": "¿Por qué JSON Lines (un JSON por línea) en lugar de un array JSON grande?", "options": [{"id": "streaming", "label": "Permite streaming línea a línea sin cargar todo en memoria"}, {"id": "valid", "label": "Es más válido sintácticamente"}, {"id": "fast", "label": "json.loads es más rápido en arrays"}], "correct_option": "streaming", "feedback_by_option": {"streaming": "Correcto: JSON Lines nace para logs masivos y streaming.", "valid": "Ambos son JSON válido.", "fast": "json.loads por línea es estándar; arrays grandes consumen memoria."}},
+          {"id": "pid2", "prompt": "csv.DictReader devuelve cada fila como:", "options": [{"id": "dict", "label": "dict {columna: valor}"}, {"id": "list", "label": "list [valores]"}, {"id": "tuple", "label": "tuple (valores)"}], "correct_option": "dict", "feedback_by_option": {"dict": "Correcto: DictReader usa encabezados como claves.", "list": "Eso es csv.reader.", "tuple": "No es el formato por defecto."}},
+          {"id": "pid3", "prompt": "Para agrupar conteos por clave en Python stdlib:", "options": [{"id": "counter", "label": "collections.Counter"}, {"id": "dict", "label": "dict manual con if/else"}, {"id": "list", "label": "list y count()"}], "correct_option": "counter", "feedback_by_option": {"counter": "Correcto: Counter es idiomático y eficiente.", "dict": "Funciona pero verboso y propenso a errores.", "list": "O(n²) ineficiente."}},
+          {"id": "pid4", "prompt": "datetime.fromisoformat('2026-01-15T10:05:12Z') en Python 3.11+:", "options": [{"id": "works", "label": "Funciona directamente (soporta Z)"}, {"id": "replace", "label": "Requiere .replace('Z', '+00:00')"}, {"id": "error", "label": "Lanza ValueError"}], "correct_option": "works", "feedback_by_option": {"works": "Correcto: Python 3.11+ parsea Z nativamente.", "replace": "Necesario en 3.10 y anteriores.", "error": "No lanza error en versiones soportadas."}},
+          {"id": "pid5", "prompt": "¿Ventaja de generadores (yield) para procesar logs grandes?", "options": [{"id": "memory", "label": "Procesan elemento a elemento; memoria O(1) vs O(n)"}, {"id": "speed", "label": "Son más rápidos que listas"}, {"id": "simple", "label": "Código más simple siempre"}], "correct_option": "memory", "feedback_by_option": {"memory": "Correcto: streaming evita OOM.", "speed": "No necesariamente más rápidos; evitan asignación masiva.", "simple": "A veces añaden complejidad; úsalos cuando importa memoria."}},
+          {"id": "pid6", "prompt": "Los logs usan request_id y las operaciones usan id_operacion. Para correlacionar:", "options": [{"id": "mapping", "label": "Usar tabla mapping (request_id, id_operacion) como puente"}, {"id": "direct", "label": "Comparar directamente asumiendo que son iguales"}, {"id": "timestamp", "label": "Unir solo por timestamp"}], "correct_option": "mapping", "feedback_by_option": {"mapping": "Correcto: los identificadores son de dominios distintos; requieren correspondencia explícita.", "direct": "Incorrecto: no hay garantía de equivalencia.", "timestamp": "Insuficiente: múltiples operaciones pueden compartir timestamp."}}
+        ],
+        "review_topics": {"pid1": "JSON Lines y streaming", "pid2": "csv.DictReader/DictWriter", "pid3": "collections.Counter y defaultdict", "pid4": "datetime parsing y timezone", "pid5": "Generadores y memoria", "pid6": "Correlación mediante tabla de correspondencia"}
+      }
+    }
+  ]
+}

@@ -609,6 +609,1234 @@
               "n5": "Interpretación de códigos HTTP 5xx"
             }
           }
+        },
+        {
+          "id": "networking-fundamentals",
+          "title": "Fundamentos de redes",
+          "objective": "Reconocer los componentes basicos de una red y distinguir el rol de cliente y servidor sin ejecutar pruebas reales.",
+          "concepts": [
+            "Red",
+            "Host",
+            "Cliente y servidor",
+            "Direccion IP",
+            "Puerto",
+            "Protocolo",
+            "Paquete",
+            "Encaminamiento"
+          ],
+          "explanation": [
+            "Una red conecta hosts para intercambiar datos. Un host es un equipo o interfaz con al menos una direccion; no es lo mismo que un servicio.",
+            "El modelo cliente-servidor describe quien inicia una solicitud (cliente) y quien la atiende (servidor). Que exista un cliente y un servidor no garantiza conectividad.",
+            "Una direccion identifica una interfaz dentro de un contexto de encaminamiento; un puerto identifica un punto de comunicacion de una aplicacion. Son datos de capas distintas.",
+            "Un protocolo define el formato y las reglas del intercambio. Los datos se transportan en paquetes o datagramas segun el protocolo.",
+            "Los escenarios de este modulo son sinteticos: describen clasificaciones y no representan una prueba de red ejecutada."
+          ],
+          "worked_example": {
+            "title": "Clasificar los componentes de un reporte",
+            "steps": [
+              "El reporte menciona el host api.ejemplo.invalid y el puerto 443.",
+              "El host y la direccion pertenecen a la capa de red; el puerto pertenece al transporte.",
+              "El cliente que inicia la solicitud es la aplicacion del usuario, no el servidor.",
+              "Se documentan los componentes por separado sin afirmar que hubo conexion."
+            ],
+            "result": "El reporte distingue host, direccion, puerto y rol sin inferir conectividad."
+          },
+          "guided_practice": {
+            "id": "networking-fundamentals-guided",
+            "type": "choice",
+            "title": "Identificar el rol de un componente",
+            "instructions": "El escenario es ficticio. No se envian paquetes.",
+            "prompt": "En un reporte se indica que el navegador del usuario solicita una pagina al servidor web. Que describe el navegador en este intercambio?",
+            "options": [
+              {
+                "id": "client",
+                "label": "Cliente: inicia la solicitud"
+              },
+              {
+                "id": "server",
+                "label": "Servidor: atiende la solicitud"
+              },
+              {
+                "id": "port",
+                "label": "Puerto: identifica el servicio"
+              }
+            ],
+            "correct_option": "client",
+            "feedback_by_option": {
+              "client": "Correcto: el navegador inicia la solicitud, por lo que actua como cliente.",
+              "server": "El servidor atiende; no inicia la solicitud en este caso.",
+              "port": "El puerto identifica un servicio, no el rol de quien inicia."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-fundamentals-independent",
+            "type": "choice",
+            "title": "Separar direccion y puerto",
+            "instructions": "Usa solo la evidencia del enunciado.",
+            "prompt": "Un ticket indica la direccion 10.0.0.5 y el puerto 8080. Que afirmacion es correcta?",
+            "options": [
+              {
+                "id": "separate",
+                "label": "Son datos de capas distintas: direccion de interfaz y puerto de servicio"
+              },
+              {
+                "id": "same",
+                "label": "El puerto es una direccion abreviada"
+              },
+              {
+                "id": "domain",
+                "label": "La direccion es un nombre de dominio"
+              }
+            ],
+            "correct_option": "separate",
+            "feedback_by_option": {
+              "separate": "Correcto: la direccion identifica una interfaz y el puerto un servicio.",
+              "same": "Un puerto no es una direccion abreviada.",
+              "domain": "Una direccion IP no es un nombre de dominio."
+            }
+          },
+          "verification": "Se verifica la clasificacion de componentes; no se ejecutan pruebas de red.",
+          "common_errors": [
+            {
+              "error": "Confundir host con servicio.",
+              "cause": "El host es la interfaz; el servicio se identifica por protocolo y puerto.",
+              "recovery": "Registra host, direccion, protocolo y puerto por separado."
+            },
+            {
+              "error": "Afirmar que hay conexion por existir cliente y servidor.",
+              "cause": "La definicion de roles no prueba conectividad.",
+              "recovery": "Documenta senales observadas antes de concluir."
+            },
+            {
+              "error": "Tratar un puerto como una direccion.",
+              "cause": "Pertenecen a capas diferentes.",
+              "recovery": "Separa capa de red y capa de transporte."
+            }
+          ],
+          "assessment": {
+            "id": "networking-fundamentals-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "nf1",
+                "prompt": "Que es un host en una red?",
+                "options": [
+                  {
+                    "id": "device",
+                    "label": "Un equipo o interfaz con al menos una direccion"
+                  },
+                  {
+                    "id": "service",
+                    "label": "Un servicio identificado por un puerto"
+                  },
+                  {
+                    "id": "page",
+                    "label": "Una pagina web solicitada"
+                  }
+                ],
+                "correct_option": "device",
+                "feedback_by_option": {
+                  "device": "Correcto: un host es una interfaz con direccion.",
+                  "service": "El servicio se identifica por protocolo y puerto, no es el host.",
+                  "page": "Una pagina es contenido, no un host."
+                }
+              },
+              {
+                "id": "nf2",
+                "prompt": "Que describe el modelo cliente-servidor?",
+                "options": [
+                  {
+                    "id": "roles",
+                    "label": "Quien inicia la solicitud y quien la atiende"
+                  },
+                  {
+                    "id": "speed",
+                    "label": "La velocidad de la red"
+                  },
+                  {
+                    "id": "security",
+                    "label": "El cifrado del trafico"
+                  }
+                ],
+                "correct_option": "roles",
+                "feedback_by_option": {
+                  "roles": "Correcto: describe roles en el intercambio.",
+                  "speed": "No describe velocidad.",
+                  "security": "No describe cifrado."
+                }
+              },
+              {
+                "id": "nf3",
+                "prompt": "Que identifica un puerto?",
+                "options": [
+                  {
+                    "id": "service",
+                    "label": "Un punto de comunicacion de una aplicacion"
+                  },
+                  {
+                    "id": "host",
+                    "label": "Un equipo completo"
+                  },
+                  {
+                    "id": "route",
+                    "label": "Un camino entre redes"
+                  }
+                ],
+                "correct_option": "service",
+                "feedback_by_option": {
+                  "service": "Correcto: el puerto identifica un servicio de transporte.",
+                  "host": "El host es una interfaz, no un puerto.",
+                  "route": "La ruta es encaminamiento, no un puerto."
+                }
+              },
+              {
+                "id": "nf4",
+                "prompt": "Que es un protocolo?",
+                "options": [
+                  {
+                    "id": "rules",
+                    "label": "Reglas y formato del intercambio de datos"
+                  },
+                  {
+                    "id": "address",
+                    "label": "Una direccion de interfaz"
+                  },
+                  {
+                    "id": "packet",
+                    "label": "Un paquete de datos"
+                  }
+                ],
+                "correct_option": "rules",
+                "feedback_by_option": {
+                  "rules": "Correcto: define reglas y formato.",
+                  "address": "La direccion no es un protocolo.",
+                  "packet": "El paquete es una unidad de datos, no el protocolo."
+                }
+              },
+              {
+                "id": "nf5",
+                "prompt": "Por que se separan host, direccion y puerto?",
+                "options": [
+                  {
+                    "id": "layers",
+                    "label": "Porque pertenecen a capas y funciones distintas"
+                  },
+                  {
+                    "id": "speed",
+                    "label": "Porque asi la red es mas rapida"
+                  },
+                  {
+                    "id": "cost",
+                    "label": "Porque reduce el costo"
+                  }
+                ],
+                "correct_option": "layers",
+                "feedback_by_option": {
+                  "layers": "Correcto: separar capas evita confusiones.",
+                  "speed": "No afecta la velocidad.",
+                  "cost": "No reduce costos."
+                }
+              }
+            ],
+            "review_topics": {
+              "nf1": "Componentes de red",
+              "nf2": "Roles cliente-servidor",
+              "nf3": "Puertos y servicios",
+              "nf4": "Protocolos",
+              "nf5": "Separacion por capas"
+            }
+          }
+        },
+        {
+          "id": "networking-ip-addressing",
+          "title": "Direccionamiento IP y subredes",
+          "objective": "Interpretar direcciones IPv4, mascaras y rangos de subred para ubicar un host sin ejecutar comandos de red.",
+          "concepts": [
+            "IPv4",
+            "Mascara de subred",
+            "Rango de direcciones",
+            "Red y broadcast",
+            "Puerta de enlace",
+            "Subred"
+          ],
+          "explanation": [
+            "Una direccion IPv4 es un numero de 32 bits que suele escribirse como cuatro octetos. La mascara separa la parte de red de la parte de host.",
+            "El AND entre direccion y mascara produce la direccion de red. Todas las direcciones de una subred comparten esa parte de red.",
+            "La puerta de enlace es la salida hacia otras redes. Una direccion fuera del rango de la subred local requiere encaminamiento.",
+            "Los calculos de este modulo son conceptuales y se resuelven con los datos del enunciado; no se consultan interfaces reales."
+          ],
+          "worked_example": {
+            "title": "Determinar si dos hosts estan en la misma subred",
+            "steps": [
+              "Host A: 192.168.10.10 con mascara 255.255.255.0.",
+              "Host B: 192.168.10.20 con la misma mascara.",
+              "La parte de red (primeros tres octetos) coincide en 192.168.10.",
+              "Se concluye que estan en la misma subred; la causa de una falla no se declara sin evidencia."
+            ],
+            "result": "La comparacion de la parte de red indica misma subred; no prueba que exista conectividad."
+          },
+          "guided_practice": {
+            "id": "networking-ip-guided",
+            "type": "choice",
+            "title": "Comparar la parte de red",
+            "instructions": "El escenario es ficticio. No se ejecutan comandos.",
+            "prompt": "Dos hosts usan 10.1.2.3 y 10.1.2.40 con mascara 255.255.255.0. Estan en la misma subred?",
+            "options": [
+              {
+                "id": "same",
+                "label": "Si, comparten la parte de red 10.1.2"
+              },
+              {
+                "id": "different",
+                "label": "No, difieren en el ultimo octeto"
+              },
+              {
+                "id": "unknown",
+                "label": "No se puede saber con mascara /24"
+              }
+            ],
+            "correct_option": "same",
+            "feedback_by_option": {
+              "same": "Correcto: con /24 la parte de red son los tres primeros octetos.",
+              "different": "El ultimo octeto es parte de host, no de red.",
+              "unknown": "Con /24 la parte de red es conocida."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-ip-independent",
+            "type": "choice",
+            "title": "Interpretar la mascara",
+            "instructions": "Usa solo los datos del enunciado.",
+            "prompt": "Que indica la mascara 255.255.255.0?",
+            "options": [
+              {
+                "id": "prefix24",
+                "label": "Que los primeros 24 bits son parte de red"
+              },
+              {
+                "id": "prefix8",
+                "label": "Que solo 8 bits son parte de red"
+              },
+              {
+                "id": "nohost",
+                "label": "Que no hay direcciones de host"
+              }
+            ],
+            "correct_option": "prefix24",
+            "feedback_by_option": {
+              "prefix24": "Correcto: /24 deja 8 bits para hosts.",
+              "prefix8": "8 bits de red seria /8.",
+              "nohost": "Siempre hay bits de host."
+            }
+          },
+          "verification": "Se verifica el calculo conceptual de subred; no se consultan interfaces reales.",
+          "common_errors": [
+            {
+              "error": "Comparar solo el ultimo octeto.",
+              "cause": "La mascara define cuantos octetos son red.",
+              "recovery": "Aplica la mascara antes de comparar."
+            },
+            {
+              "error": "Confundir mascara con puerta de enlace.",
+              "cause": "Son datos distintos.",
+              "recovery": "Registra mascara y gateway por separado."
+            },
+            {
+              "error": "Declarar causa de una falla por estar en otra subred.",
+              "cause": "La topologia no prueba la causa.",
+              "recovery": "Correlaciona con evidencia adicional."
+            }
+          ],
+          "assessment": {
+            "id": "networking-ip-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "ip1",
+                "prompt": "Que produce el AND entre direccion y mascara?",
+                "options": [
+                  {
+                    "id": "network",
+                    "label": "La direccion de red"
+                  },
+                  {
+                    "id": "host",
+                    "label": "La direccion del host"
+                  },
+                  {
+                    "id": "gateway",
+                    "label": "La puerta de enlace"
+                  }
+                ],
+                "correct_option": "network",
+                "feedback_by_option": {
+                  "network": "Correcto: el AND da la direccion de red.",
+                  "host": "El host es la parte restante.",
+                  "gateway": "El gateway es otro dato."
+                }
+              },
+              {
+                "id": "ip2",
+                "prompt": "Con mascara 255.255.255.0, cuantos bits son de host?",
+                "options": [
+                  {
+                    "id": "eight",
+                    "label": "8 bits"
+                  },
+                  {
+                    "id": "twentyfour",
+                    "label": "24 bits"
+                  },
+                  {
+                    "id": "zero",
+                    "label": "0 bits"
+                  }
+                ],
+                "correct_option": "eight",
+                "feedback_by_option": {
+                  "eight": "Correcto: /24 deja 8 bits de host.",
+                  "twentyfour": "24 bits serian de red.",
+                  "zero": "Siempre hay bits de host."
+                }
+              },
+              {
+                "id": "ip3",
+                "prompt": "Dos hosts con 192.168.1.5 y 192.168.1.9 y /24 estan en la misma subred?",
+                "options": [
+                  {
+                    "id": "yes",
+                    "label": "Si, comparten 192.168.1"
+                  },
+                  {
+                    "id": "no",
+                    "label": "No, difieren en el ultimo octeto"
+                  },
+                  {
+                    "id": "maybe",
+                    "label": "No se puede determinar"
+                  }
+                ],
+                "correct_option": "yes",
+                "feedback_by_option": {
+                  "yes": "Correcto: la parte de red coincide.",
+                  "no": "El ultimo octeto es host.",
+                  "maybe": "Con /24 es determinable."
+                }
+              },
+              {
+                "id": "ip4",
+                "prompt": "Que es la puerta de enlace?",
+                "options": [
+                  {
+                    "id": "exit",
+                    "label": "La salida hacia otras redes"
+                  },
+                  {
+                    "id": "mask",
+                    "label": "La mascara de subred"
+                  },
+                  {
+                    "id": "port",
+                    "label": "Un puerto de servicio"
+                  }
+                ],
+                "correct_option": "exit",
+                "feedback_by_option": {
+                  "exit": "Correcto: conecta redes distintas.",
+                  "mask": "La mascara no es el gateway.",
+                  "port": "El puerto no es el gateway."
+                }
+              },
+              {
+                "id": "ip5",
+                "prompt": "Estar en otra subred prueba la causa de una falla?",
+                "options": [
+                  {
+                    "id": "no",
+                    "label": "No, requiere correlacion adicional"
+                  },
+                  {
+                    "id": "yes",
+                    "label": "Si, es causa confirmada"
+                  },
+                  {
+                    "id": "always",
+                    "label": "Si, siempre"
+                  }
+                ],
+                "correct_option": "no",
+                "feedback_by_option": {
+                  "no": "Correcto: la topologia orienta, no confirma.",
+                  "yes": "No hay evidencia que confirme causa.",
+                  "always": "No siempre es causa."
+                }
+              }
+            ],
+            "review_topics": {
+              "ip1": "Direcciones IPv4",
+              "ip2": "Mascaras de subred",
+              "ip3": "Comparacion de subredes",
+              "ip4": "Puerta de enlace",
+              "ip5": "Evidencia y topologia"
+            }
+          }
+        },
+        {
+          "id": "networking-dns-resolution",
+          "title": "DNS y resolucion de nombres",
+          "objective": "Distinguir una falla de resolucion DNS de una falla de conexion o de aplicacion usando datos sinteticos.",
+          "concepts": [
+            "DNS",
+            "Nombre de host",
+            "Registro",
+            "Resolucion",
+            "NXDOMAIN",
+            "Servidor DNS"
+          ],
+          "explanation": [
+            "DNS traduce nombres de host a direcciones. Si la resolucion falla, la aplicacion aun no obtuvo una direccion y no puede abrir una conexion.",
+            "Una respuesta NXDOMAIN indica que el nombre no existe para el servidor consultado; un timeout de DNS indica que no se obtuvo respuesta a tiempo.",
+            "Si el nombre resuelve pero la conexion falla, el problema se ubica despues de DNS: ruta, puerto, TLS o aplicacion.",
+            "Los escenarios son sinteticos; no se consulta ningun servidor DNS real."
+          ],
+          "worked_example": {
+            "title": "Ubicar la etapa de una falla por nombre",
+            "steps": [
+              "El reporte indica que api.ejemplo.invalid no resolvio a ninguna direccion.",
+              "No existe respuesta HTTP porque no se obtuvo direccion de destino.",
+              "La siguiente comprobacion se dirige a DNS y al nombre consultado.",
+              "Se documenta el resultado sin declarar caida del servidor."
+            ],
+            "result": "La evidencia describe una falla de resolucion; la causa concreta requiere verificacion."
+          },
+          "guided_practice": {
+            "id": "networking-dns-guided",
+            "type": "choice",
+            "title": "Ubicar la capa de falla",
+            "instructions": "El escenario es ficticio. No se envian consultas.",
+            "prompt": "Un host no resuelve y no hay respuesta HTTP. Que se investiga primero?",
+            "options": [
+              {
+                "id": "dns",
+                "label": "Resolucion DNS y nombre utilizado"
+              },
+              {
+                "id": "http",
+                "label": "Un codigo HTTP 500"
+              },
+              {
+                "id": "sql",
+                "label": "Una consulta SQL"
+              }
+            ],
+            "correct_option": "dns",
+            "feedback_by_option": {
+              "dns": "Correcto: sin direccion no se inicio HTTP.",
+              "http": "No hay respuesta HTTP en el escenario.",
+              "sql": "No hay evidencia que conecte con SQL."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-dns-independent",
+            "type": "choice",
+            "title": "Interpretar NXDOMAIN",
+            "instructions": "Usa solo la pista del enunciado.",
+            "prompt": "El servidor DNS responde NXDOMAIN para un nombre. Que significa?",
+            "options": [
+              {
+                "id": "notexist",
+                "label": "El nombre no existe para ese servidor"
+              },
+              {
+                "id": "refused",
+                "label": "La conexion fue rechazada por el servidor web"
+              },
+              {
+                "id": "timeout",
+                "label": "El servidor web no respondio a tiempo"
+              }
+            ],
+            "correct_option": "notexist",
+            "feedback_by_option": {
+              "notexist": "Correcto: NXDOMAIN indica nombre inexistente.",
+              "refused": "No es un rechazo de conexion.",
+              "timeout": "No es un timeout de conexion."
+            }
+          },
+          "verification": "Se verifica la distincion entre falla DNS y falla posterior; no se consulta DNS real.",
+          "common_errors": [
+            {
+              "error": "Investigar HTTP antes de resolver el nombre.",
+              "cause": "Sin destino IP no hay conexion con el servidor.",
+              "recovery": "Sigue el orden DNS, conexion, TLS y HTTP."
+            },
+            {
+              "error": "Tratar NXDOMAIN como caida del servidor.",
+              "cause": "NXDOMAIN se refiere al nombre, no al servicio.",
+              "recovery": "Verifica el nombre y el servidor DNS autorizado."
+            },
+            {
+              "error": "Declarar causa raiz por un timeout de DNS.",
+              "cause": "El timeout orienta, no confirma.",
+              "recovery": "Correlaciona con otras senales."
+            }
+          ],
+          "assessment": {
+            "id": "networking-dns-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "dns1",
+                "prompt": "Que traduce DNS?",
+                "options": [
+                  {
+                    "id": "names",
+                    "label": "Nombres de host a direcciones"
+                  },
+                  {
+                    "id": "ports",
+                    "label": "Puertos a servicios"
+                  },
+                  {
+                    "id": "pages",
+                    "label": "Paginas a respuestas"
+                  }
+                ],
+                "correct_option": "names",
+                "feedback_by_option": {
+                  "names": "Correcto: DNS resuelve nombres.",
+                  "ports": "Los puertos no los traduce DNS.",
+                  "pages": "Las paginas no son el objetivo de DNS."
+                }
+              },
+              {
+                "id": "dns2",
+                "prompt": "Que indica NXDOMAIN?",
+                "options": [
+                  {
+                    "id": "notexist",
+                    "label": "El nombre no existe para el servidor"
+                  },
+                  {
+                    "id": "ok",
+                    "label": "La conexion fue exitosa"
+                  },
+                  {
+                    "id": "slow",
+                    "label": "El servidor esta lento"
+                  }
+                ],
+                "correct_option": "notexist",
+                "feedback_by_option": {
+                  "notexist": "Correcto: nombre inexistente.",
+                  "ok": "No es un estado de exito.",
+                  "slow": "No describe lentitud."
+                }
+              },
+              {
+                "id": "dns3",
+                "prompt": "Si el nombre resuelve pero la conexion falla, donde se ubica el problema?",
+                "options": [
+                  {
+                    "id": "after",
+                    "label": "Despues de DNS: ruta, puerto, TLS o aplicacion"
+                  },
+                  {
+                    "id": "dns",
+                    "label": "En DNS obligatoriamente"
+                  },
+                  {
+                    "id": "name",
+                    "label": "En el nombre del host"
+                  }
+                ],
+                "correct_option": "after",
+                "feedback_by_option": {
+                  "after": "Correcto: DNS ya entrego direccion.",
+                  "dns": "DNS ya resolvio.",
+                  "name": "El nombre ya se resolvio."
+                }
+              },
+              {
+                "id": "dns4",
+                "prompt": "Que se debe registrar ante una falla de resolucion?",
+                "options": [
+                  {
+                    "id": "context",
+                    "label": "Nombre, hora y mensaje observado"
+                  },
+                  {
+                    "id": "cause",
+                    "label": "Una causa confirmada"
+                  },
+                  {
+                    "id": "fix",
+                    "label": "Un cambio de configuracion"
+                  }
+                ],
+                "correct_option": "context",
+                "feedback_by_option": {
+                  "context": "Correcto: aporta contexto verificable.",
+                  "cause": "No hay causa confirmada.",
+                  "fix": "No se autoriza cambiar configuracion."
+                }
+              },
+              {
+                "id": "dns5",
+                "prompt": "Un timeout de DNS prueba causa raiz?",
+                "options": [
+                  {
+                    "id": "no",
+                    "label": "No, requiere correlacion"
+                  },
+                  {
+                    "id": "yes",
+                    "label": "Si, es confirmacion"
+                  },
+                  {
+                    "id": "always",
+                    "label": "Si, siempre"
+                  }
+                ],
+                "correct_option": "no",
+                "feedback_by_option": {
+                  "no": "Correcto: orienta pero no confirma.",
+                  "yes": "No hay confirmacion.",
+                  "always": "No siempre."
+                }
+              }
+            ],
+            "review_topics": {
+              "dns1": "Funcion de DNS",
+              "dns2": "Respuestas NXDOMAIN",
+              "dns3": "Orden de diagnostico",
+              "dns4": "Datos a registrar",
+              "dns5": "Correlacion de senales"
+            }
+          }
+        },
+        {
+          "id": "networking-tcp-udp-ports",
+          "title": "TCP, UDP y puertos",
+          "objective": "Distinguir transporte orientado a conexion de datagramas y ubicar el puerto de un servicio sin ejecutar escaneos.",
+          "concepts": [
+            "TCP",
+            "UDP",
+            "Conexion",
+            "Datagrama",
+            "Puerto",
+            "Handshake",
+            "Fiabilidad"
+          ],
+          "explanation": [
+            "TCP es un transporte orientado a conexion con entrega ordenada y control de errores; UDP envia datagramas sin garantizar entrega ni orden.",
+            "Un puerto identifica un servicio de transporte. Un servicio puede escuchar en un puerto y no responder si esta detenido o filtrado.",
+            "Un handshake TCP es el intercambio inicial para establecer la conexion; su ausencia orienta hacia el transporte o el servicio.",
+            "Los escenarios son conceptuales; no se realizan escaneos ni conexiones reales."
+          ],
+          "worked_example": {
+            "title": "Clasificar una senal de transporte",
+            "steps": [
+              "El reporte indica que no se completo el handshake TCP al puerto 443.",
+              "Esto ubica la senal en el transporte o en la disponibilidad del servicio.",
+              "No se concluye una caida de la aplicacion sin evidencia adicional.",
+              "Se registra el puerto y la etapa observada."
+            ],
+            "result": "La senal orienta hacia transporte o servicio; la causa requiere correlacion."
+          },
+          "guided_practice": {
+            "id": "networking-tcp-guided",
+            "type": "choice",
+            "title": "Elegir el transporte adecuado",
+            "instructions": "El escenario es ficticio. No se abren conexiones.",
+            "prompt": "Que caracteriza a TCP frente a UDP?",
+            "options": [
+              {
+                "id": "ordered",
+                "label": "Entrega ordenada y orientada a conexion"
+              },
+              {
+                "id": "datagram",
+                "label": "Datagramas sin garantia de entrega"
+              },
+              {
+                "id": "name",
+                "label": "Resolucion de nombres"
+              }
+            ],
+            "correct_option": "ordered",
+            "feedback_by_option": {
+              "ordered": "Correcto: TCP ofrece conexion y orden.",
+              "datagram": "Esa descripcion corresponde a UDP.",
+              "name": "La resolucion la hace DNS."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-tcp-independent",
+            "type": "choice",
+            "title": "Interpretar un puerto sin respuesta",
+            "instructions": "Usa solo la evidencia del enunciado.",
+            "prompt": "Un servicio no responde en el puerto indicado. Que se puede afirmar?",
+            "options": [
+              {
+                "id": "unavailable",
+                "label": "El servicio o el transporte no respondieron; falta investigar disponibilidad"
+              },
+              {
+                "id": "closed",
+                "label": "El nombre no resolvio"
+              },
+              {
+                "id": "success",
+                "label": "La solicitud fue exitosa"
+              }
+            ],
+            "correct_option": "unavailable",
+            "feedback_by_option": {
+              "unavailable": "Correcto: no hubo respuesta; falta investigar.",
+              "closed": "No hay evidencia de falla DNS.",
+              "success": "No hubo exito."
+            }
+          },
+          "verification": "Se verifica la clasificacion de transporte y puerto; no se realizan escaneos.",
+          "common_errors": [
+            {
+              "error": "Confundir TCP con UDP.",
+              "cause": "TCP es orientado a conexion; UDP es datagrama.",
+              "recovery": "Distingue entrega ordenada de datagrama sin garantia."
+            },
+            {
+              "error": "Afirmar caida de aplicacion por un puerto sin respuesta.",
+              "cause": "Puede ser transporte, firewall o servicio detenido.",
+              "recovery": "Correlaciona senales antes de concluir."
+            },
+            {
+              "error": "Tratar un puerto como una direccion.",
+              "cause": "Son capas distintas.",
+              "recovery": "Registra host, direccion y puerto por separado."
+            }
+          ],
+          "assessment": {
+            "id": "networking-tcp-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "tcp1",
+                "prompt": "Que describe mejor TCP?",
+                "options": [
+                  {
+                    "id": "ordered",
+                    "label": "Transporte orientado a conexion con entrega ordenada"
+                  },
+                  {
+                    "id": "datagram",
+                    "label": "Datagramas sin garantia"
+                  },
+                  {
+                    "id": "dns",
+                    "label": "Resolucion de nombres"
+                  }
+                ],
+                "correct_option": "ordered",
+                "feedback_by_option": {
+                  "ordered": "Correcto: TCP es conexion y orden.",
+                  "datagram": "Eso es UDP.",
+                  "dns": "DNS no es transporte."
+                }
+              },
+              {
+                "id": "tcp2",
+                "prompt": "Que describe mejor UDP?",
+                "options": [
+                  {
+                    "id": "datagram",
+                    "label": "Datagramas sin garantia de entrega"
+                  },
+                  {
+                    "id": "ordered",
+                    "label": "Entrega ordenada garantizada"
+                  },
+                  {
+                    "id": "name",
+                    "label": "Traduccion de nombres"
+                  }
+                ],
+                "correct_option": "datagram",
+                "feedback_by_option": {
+                  "datagram": "Correcto: UDP es datagrama sin garantia.",
+                  "ordered": "Eso es TCP.",
+                  "name": "No traduce nombres."
+                }
+              },
+              {
+                "id": "tcp3",
+                "prompt": "Que identifica un puerto?",
+                "options": [
+                  {
+                    "id": "service",
+                    "label": "Un punto de comunicacion de un servicio"
+                  },
+                  {
+                    "id": "host",
+                    "label": "Un equipo"
+                  },
+                  {
+                    "id": "address",
+                    "label": "Una interfaz"
+                  }
+                ],
+                "correct_option": "service",
+                "feedback_by_option": {
+                  "service": "Correcto: el puerto identifica un servicio.",
+                  "host": "El host no es un puerto.",
+                  "address": "La direccion no es un puerto."
+                }
+              },
+              {
+                "id": "tcp4",
+                "prompt": "Un puerto sin respuesta prueba caida de la aplicacion?",
+                "options": [
+                  {
+                    "id": "no",
+                    "label": "No, puede ser transporte o firewall"
+                  },
+                  {
+                    "id": "yes",
+                    "label": "Si, es confirmacion"
+                  },
+                  {
+                    "id": "always",
+                    "label": "Si, siempre"
+                  }
+                ],
+                "correct_option": "no",
+                "feedback_by_option": {
+                  "no": "Correcto: requiere correlacion.",
+                  "yes": "No hay confirmacion.",
+                  "always": "No siempre."
+                }
+              },
+              {
+                "id": "tcp5",
+                "prompt": "Que es el handshake TCP?",
+                "options": [
+                  {
+                    "id": "init",
+                    "label": "El intercambio inicial para establecer conexion"
+                  },
+                  {
+                    "id": "close",
+                    "label": "El cierre de la conexion"
+                  },
+                  {
+                    "id": "dns",
+                    "label": "Una consulta DNS"
+                  }
+                ],
+                "correct_option": "init",
+                "feedback_by_option": {
+                  "init": "Correcto: inicia la conexion.",
+                  "close": "El cierre es posterior.",
+                  "dns": "No es una consulta DNS."
+                }
+              }
+            ],
+            "review_topics": {
+              "tcp1": "TCP y conexion",
+              "tcp2": "UDP y datagramas",
+              "tcp3": "Puertos y servicios",
+              "tcp4": "Senales de transporte",
+              "tcp5": "Handshake"
+            }
+          }
+        },
+        {
+          "id": "networking-diagnostics-evidence",
+          "title": "Conectividad, diagnostico y evidencias",
+          "objective": "Integrar DNS, transporte y HTTP para interpretar evidencias de red y separar hechos de hipotesis.",
+          "concepts": [
+            "Diagnostico por etapas",
+            "DNS",
+            "Transporte",
+            "TLS",
+            "HTTP",
+            "Codigos 2xx/4xx/5xx",
+            "Evidencia"
+          ],
+          "explanation": [
+            "Un diagnostico ordenado separa DNS, ruta y transporte, TLS y respuesta de aplicacion. Cada etapa aporta evidencia distinta.",
+            "Un codigo 2xx suele indicar exito de la solicitud; 4xx un problema de solicitud o autorizacion; 5xx un error del servidor o de un componente servidor.",
+            "La cercania temporal entre senales orienta la investigacion, pero no demuestra causalidad por si sola.",
+            "Los escenarios son sinteticos; no representan pruebas de red ejecutadas."
+          ],
+          "worked_example": {
+            "title": "Interpretar una respuesta 503 con contexto",
+            "steps": [
+              "La solicitud alcanzo un servidor HTTP y recibio 503.",
+              "503 indica indisponibilidad temporal del servicio, no una causa confirmada.",
+              "Se correlaciona con logs y dependencias antes de concluir.",
+              "Se documenta el alcance observado y el siguiente paso."
+            ],
+            "result": "La evidencia describe indisponibilidad; la causa requiere correlacion."
+          },
+          "guided_practice": {
+            "id": "networking-diag-guided",
+            "type": "choice",
+            "title": "Interpretar un codigo 503",
+            "instructions": "El escenario es ficticio. No se envian solicitudes.",
+            "prompt": "Una solicitud recibe HTTP 503. Que describe mejor la evidencia inicial?",
+            "options": [
+              {
+                "id": "unavailable",
+                "label": "El servicio no pudo atender la solicitud; revisar disponibilidad y dependencias"
+              },
+              {
+                "id": "dns",
+                "label": "El nombre no resolvio"
+              },
+              {
+                "id": "success",
+                "label": "La solicitud fue exitosa"
+              }
+            ],
+            "correct_option": "unavailable",
+            "feedback_by_option": {
+              "unavailable": "Correcto: 503 indica indisponibilidad temporal.",
+              "dns": "Una respuesta HTTP implica que se alcanzo un servidor.",
+              "success": "503 no es exito."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-diag-independent",
+            "type": "incident_report",
+            "title": "Documentar una investigacion de conectividad",
+            "instructions": "Completa el informe con los datos del escenario. No afirmes una causa no confirmada.",
+            "prompt": "Un host resuelve a una direccion, el puerto responde y la aplicacion devuelve 503. Documenta la etapa observada y el siguiente paso.",
+            "fields": [
+              {
+                "id": "stage",
+                "label": "Etapa observada",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "app",
+                    "label": "Aplicacion/servidor devolvio 503"
+                  },
+                  {
+                    "id": "dns",
+                    "label": "Fallo la resolucion DNS"
+                  },
+                  {
+                    "id": "transport",
+                    "label": "No hubo transporte"
+                  }
+                ]
+              },
+              {
+                "id": "cause_status",
+                "label": "Estado de la causa",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "unconfirmed",
+                    "label": "No confirmada; falta correlacion"
+                  },
+                  {
+                    "id": "confirmed",
+                    "label": "Confirmada por el 503"
+                  }
+                ]
+              },
+              {
+                "id": "next_step",
+                "label": "Siguiente paso",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "correlate",
+                    "label": "Correlacionar logs y dependencias"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Cerrar sin verificar"
+                  }
+                ]
+              },
+              {
+                "id": "summary",
+                "label": "Resumen con evidencia",
+                "type": "textarea",
+                "max_length": 500
+              }
+            ],
+            "accepted_answer": {
+              "stage": "app",
+              "cause_status": "unconfirmed",
+              "next_step": "correlate"
+            },
+            "required_terms": [
+              "503",
+              "dependencias"
+            ],
+            "correct_feedback": "Informe aceptado: ubica la etapa de aplicacion, declara la causa no confirmada y propone correlacion.",
+            "feedback_by_field": {
+              "stage": "La respuesta 503 indica que la aplicacion o el servidor atendieron la solicitud.",
+              "cause_status": "El 503 no confirma la causa raiz.",
+              "next_step": "Correlaciona logs y dependencias antes de cerrar.",
+              "summary": "Incluye 503 y dependencias con al menos 30 caracteres."
+            }
+          },
+          "verification": "Se verifica la interpretacion por etapas y el uso de evidencia; no se ejecutan pruebas reales.",
+          "common_errors": [
+            {
+              "error": "Declarar causa raiz por un 503.",
+              "cause": "El codigo no identifica la dependencia fallida.",
+              "recovery": "Correlaciona logs y senales."
+            },
+            {
+              "error": "Investigar HTTP sin resolver el nombre.",
+              "cause": "Sin destino no hay conexion.",
+              "recovery": "Sigue el orden DNS, transporte, TLS y HTTP."
+            },
+            {
+              "error": "Afirmar que todos los usuarios estan afectados.",
+              "cause": "El reporte cubre solo a quien notifico.",
+              "recovery": "Limita el alcance a lo observado."
+            }
+          ],
+          "assessment": {
+            "id": "networking-diag-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "nd1",
+                "prompt": "Que indica un HTTP 5xx en general?",
+                "options": [
+                  {
+                    "id": "server",
+                    "label": "Error del servidor o de un componente servidor"
+                  },
+                  {
+                    "id": "client",
+                    "label": "Error de la solicitud del cliente"
+                  },
+                  {
+                    "id": "dns",
+                    "label": "Falla de resolucion"
+                  }
+                ],
+                "correct_option": "server",
+                "feedback_by_option": {
+                  "server": "Correcto: 5xx es error del lado servidor.",
+                  "client": "Los errores de cliente suelen ser 4xx.",
+                  "dns": "Un codigo HTTP no confirma falla DNS."
+                }
+              },
+              {
+                "id": "nd2",
+                "prompt": "Que indica un HTTP 4xx en general?",
+                "options": [
+                  {
+                    "id": "client",
+                    "label": "Problema de solicitud o autorizacion"
+                  },
+                  {
+                    "id": "server",
+                    "label": "Error del servidor"
+                  },
+                  {
+                    "id": "success",
+                    "label": "Exito"
+                  }
+                ],
+                "correct_option": "client",
+                "feedback_by_option": {
+                  "client": "Correcto: 4xx se asocia a solicitud/autorizacion.",
+                  "server": "Eso es 5xx.",
+                  "success": "4xx no es exito."
+                }
+              },
+              {
+                "id": "nd3",
+                "prompt": "Que etapa se verifica despues de DNS y transporte?",
+                "options": [
+                  {
+                    "id": "tls",
+                    "label": "TLS y luego HTTP"
+                  },
+                  {
+                    "id": "sql",
+                    "label": "Una consulta SQL"
+                  },
+                  {
+                    "id": "disk",
+                    "label": "El disco"
+                  }
+                ],
+                "correct_option": "tls",
+                "feedback_by_option": {
+                  "tls": "Correcto: luego de transporte viene TLS y HTTP.",
+                  "sql": "No hay SQL en este flujo.",
+                  "disk": "El disco no es parte del flujo."
+                }
+              },
+              {
+                "id": "nd4",
+                "prompt": "La cercania temporal prueba causalidad?",
+                "options": [
+                  {
+                    "id": "no",
+                    "label": "No, requiere correlacion"
+                  },
+                  {
+                    "id": "yes",
+                    "label": "Si, es prueba"
+                  },
+                  {
+                    "id": "always",
+                    "label": "Si, siempre"
+                  }
+                ],
+                "correct_option": "no",
+                "feedback_by_option": {
+                  "no": "Correcto: orienta, no confirma.",
+                  "yes": "No hay confirmacion.",
+                  "always": "No siempre."
+                }
+              },
+              {
+                "id": "nd5",
+                "prompt": "Que debe incluir el informe de conectividad?",
+                "options": [
+                  {
+                    "id": "evidence",
+                    "label": "Etapa observada, evidencia y siguiente paso"
+                  },
+                  {
+                    "id": "guess",
+                    "label": "Una causa probable sin datos"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Un cierre sin verificacion"
+                  }
+                ],
+                "correct_option": "evidence",
+                "feedback_by_option": {
+                  "evidence": "Correcto: aporta contexto verificable.",
+                  "guess": "Una hipotesis no es hecho.",
+                  "close": "No hay verificacion de cierre."
+                }
+              }
+            ],
+            "review_topics": {
+              "nd1": "Codigos HTTP",
+              "nd2": "Diagnostico por etapas",
+              "nd3": "TLS y HTTP",
+              "nd4": "Correlacion",
+              "nd5": "Informe de conectividad"
+            }
+          }
         }
       ]
     },
@@ -685,6 +1913,1094 @@
               "p3": "Tipos de datos lógicos",
               "p4": "Lectura de filas con csv.DictReader",
               "p5": "Validación de datos y errores"
+            }
+          }
+        },
+        {
+          "id": "python-variables-types",
+          "title": "Variables y tipos",
+          "objective": "Reconocer tipos basicos de Python y su uso al representar datos operativos sin ejecutar codigo arbitrario.",
+          "concepts": [
+            "Variable",
+            "int",
+            "float",
+            "str",
+            "bool",
+            "Conversion de tipos",
+            "Validacion"
+          ],
+          "explanation": [
+            "Una variable nombra un valor. int representa enteros, float decimales, str texto y bool verdadero o falso.",
+            "Los datos CSV llegan como texto; convertir importe a float permite sumar y comparar con tolerancia.",
+            "Una conversion fallida (por ejemplo, texto no numerico) debe manejarse de forma explicita en lugar de asumir cero.",
+            "Las practicas usan procesadores fijos; el alumno no envia codigo."
+          ],
+          "worked_example": {
+            "title": "Representar una operacion",
+            "steps": [
+              "La fila OP-4002 tiene importe 200.00 y estado ERROR.",
+              "El importe se representa como float y el estado como str.",
+              "Una comparacion de estado usa igualdad de texto.",
+              "El procesador devuelve el conteo real que el alumno contrasta."
+            ],
+            "result": "La representacion por tipos facilita contar y sumar sin ambiguedad."
+          },
+          "guided_practice": {
+            "id": "python-vars-guided",
+            "type": "choice",
+            "title": "Elegir el tipo adecuado",
+            "instructions": "El escenario es ficticio. No se ejecuta codigo.",
+            "prompt": "Que tipo representa mejor el importe 200.00?",
+            "options": [
+              {
+                "id": "float",
+                "label": "float: valor decimal"
+              },
+              {
+                "id": "str",
+                "label": "str: texto"
+              },
+              {
+                "id": "bool",
+                "label": "bool: verdadero/falso"
+              }
+            ],
+            "correct_option": "float",
+            "feedback_by_option": {
+              "float": "Correcto: el importe es decimal.",
+              "str": "str es texto; requiere conversion.",
+              "bool": "bool no representa importes."
+            }
+          },
+          "independent_practice": {
+            "id": "python-vars-independent",
+            "type": "python_result",
+            "title": "Contar operaciones PENDIENTE",
+            "instructions": "Predice cuantas filas tienen estado PENDIENTE. El backend ejecuta un procesador fijo sobre el CSV local.",
+            "prompt": "Cuantas filas tienen estado PENDIENTE en el conjunto local?",
+            "processor": "pending_amount_sum",
+            "answer_field": "matching_rows",
+            "accepted_answer": "2"
+          },
+          "verification": "Cada envio ejecuta un procesador permitido sobre un fixture fijo; no se acepta codigo del cliente.",
+          "common_errors": [
+            {
+              "error": "Sumar importes como texto.",
+              "cause": "CSV entrega texto.",
+              "recovery": "Convierte a float y valida."
+            },
+            {
+              "error": "Asumir cero ante conversion fallida.",
+              "cause": "Oculta datos invalidos.",
+              "recovery": "Comunica la fila invalida."
+            },
+            {
+              "error": "Comparar estado con = en SQL.",
+              "cause": "Mezcla conceptos de SQL y Python.",
+              "recovery": "En Python usa == para comparar."
+            }
+          ],
+          "assessment": {
+            "id": "python-vars-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "pv1",
+                "prompt": "Que tipo representa 200.00?",
+                "options": [
+                  {
+                    "id": "float",
+                    "label": "float"
+                  },
+                  {
+                    "id": "int",
+                    "label": "int"
+                  },
+                  {
+                    "id": "bool",
+                    "label": "bool"
+                  }
+                ],
+                "correct_option": "float",
+                "feedback_by_option": {
+                  "float": "Correcto: es decimal.",
+                  "int": "int no tiene decimales.",
+                  "bool": "bool es logico."
+                }
+              },
+              {
+                "id": "pv2",
+                "prompt": "Que tipo es True?",
+                "options": [
+                  {
+                    "id": "bool",
+                    "label": "bool"
+                  },
+                  {
+                    "id": "str",
+                    "label": "str"
+                  },
+                  {
+                    "id": "int",
+                    "label": "int"
+                  }
+                ],
+                "correct_option": "bool",
+                "feedback_by_option": {
+                  "bool": "Correcto: True es bool.",
+                  "str": "str es texto.",
+                  "int": "int es entero."
+                }
+              },
+              {
+                "id": "pv3",
+                "prompt": "Por que convertir importe a float?",
+                "options": [
+                  {
+                    "id": "math",
+                    "label": "Para sumar y comparar numericamente"
+                  },
+                  {
+                    "id": "text",
+                    "label": "Para mostrarlo como texto"
+                  },
+                  {
+                    "id": "bool",
+                    "label": "Para evaluar logica"
+                  }
+                ],
+                "correct_option": "math",
+                "feedback_by_option": {
+                  "math": "Correcto: habilita calculo numerico.",
+                  "text": "Como texto no se suma.",
+                  "bool": "No es logico."
+                }
+              },
+              {
+                "id": "pv4",
+                "prompt": "Que hacer si una fila no tiene importe valido?",
+                "options": [
+                  {
+                    "id": "report",
+                    "label": "Validar y comunicar la fila"
+                  },
+                  {
+                    "id": "zero",
+                    "label": "Asumir cero"
+                  },
+                  {
+                    "id": "skip",
+                    "label": "Omitir en silencio"
+                  }
+                ],
+                "correct_option": "report",
+                "feedback_by_option": {
+                  "report": "Correcto: comunica el problema.",
+                  "zero": "Cambia el resultado.",
+                  "skip": "Oculta datos faltantes."
+                }
+              },
+              {
+                "id": "pv5",
+                "prompt": "Como se compara texto en Python?",
+                "options": [
+                  {
+                    "id": "eq",
+                    "label": "Con == entre cadenas"
+                  },
+                  {
+                    "id": "sql",
+                    "label": "Con = en SQL"
+                  },
+                  {
+                    "id": "and",
+                    "label": "Con and logico"
+                  }
+                ],
+                "correct_option": "eq",
+                "feedback_by_option": {
+                  "eq": "Correcto: == compara igualdad.",
+                  "sql": "= es asignacion en Python.",
+                  "and": "and combina condiciones."
+                }
+              }
+            ],
+            "review_topics": {
+              "pv1": "Tipos basicos",
+              "pv2": "bool",
+              "pv3": "Conversion numerica",
+              "pv4": "Validacion de datos",
+              "pv5": "Comparacion"
+            }
+          }
+        },
+        {
+          "id": "python-conditionals-loops",
+          "title": "Condicionales y bucles",
+          "objective": "Aplicar if y for para filtrar y contar filas operativas usando procesadores predefinidos.",
+          "concepts": [
+            "if",
+            "elif",
+            "else",
+            "for",
+            "Condicion",
+            "Iteracion",
+            "Acumulador"
+          ],
+          "explanation": [
+            "if toma decisiones segun una condicion; for recorre una secuencia elemento por elemento.",
+            "Un patron comun es inicializar un acumulador y actualizarlo dentro de un for.",
+            "Condiciones anidadas requieren cuidado con la indentacion y el alcance de las variables.",
+            "Las practicas ejecutan procesadores fijos; el alumno predice el resultado."
+          ],
+          "worked_example": {
+            "title": "Contar estados con un ciclo",
+            "steps": [
+              "Se recorre cada fila del CSV.",
+              "Se lee el estado y se actualiza un diccionario de conteos.",
+              "Al final se comparan los conteos con el total de filas.",
+              "El procesador devuelve el conteo real."
+            ],
+            "result": "El ciclo y el acumulador producen un resumen verificable."
+          },
+          "guided_practice": {
+            "id": "python-cond-guided",
+            "type": "choice",
+            "title": "Elegir la estructura de control",
+            "instructions": "El escenario es ficticio. No se ejecuta codigo.",
+            "prompt": "Que estructura recorre cada fila de una secuencia?",
+            "options": [
+              {
+                "id": "for",
+                "label": "for itera elemento por elemento"
+              },
+              {
+                "id": "if",
+                "label": "if decide segun condicion"
+              },
+              {
+                "id": "def",
+                "label": "def define una funcion"
+              }
+            ],
+            "correct_option": "for",
+            "feedback_by_option": {
+              "for": "Correcto: for recorre la secuencia.",
+              "if": "if no itera.",
+              "def": "def no itera."
+            }
+          },
+          "independent_practice": {
+            "id": "python-cond-independent",
+            "type": "python_result",
+            "title": "Contar operaciones ERROR",
+            "instructions": "Predice el numero de filas ERROR. El backend ejecuta el procesador fijo.",
+            "prompt": "Cuantas filas tienen estado ERROR?",
+            "processor": "basic_status_counts",
+            "answer_field": "ERROR",
+            "accepted_answer": "2"
+          },
+          "verification": "Se ejecuta un procesador fijo y se contrasta la respuesta; no se acepta codigo.",
+          "common_errors": [
+            {
+              "error": "Olvidar inicializar el acumulador.",
+              "cause": "La primera actualizacion falla o produce valor incorrecto.",
+              "recovery": "Inicializa el diccionario antes del ciclo."
+            },
+            {
+              "error": "Confundir = con ==.",
+              "cause": "= asigna; == compara.",
+              "recovery": "Usa == en condiciones."
+            },
+            {
+              "error": "Contar lineas sin validar encabezado.",
+              "cause": "CSV tiene encabezado y filas mal formadas.",
+              "recovery": "Usa DictReader y valida campos."
+            }
+          ],
+          "assessment": {
+            "id": "python-cond-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "pc1",
+                "prompt": "Que hace if?",
+                "options": [
+                  {
+                    "id": "decide",
+                    "label": "Ejecuta segun una condicion"
+                  },
+                  {
+                    "id": "itera",
+                    "label": "Recorre una secuencia"
+                  },
+                  {
+                    "id": "define",
+                    "label": "Define una funcion"
+                  }
+                ],
+                "correct_option": "decide",
+                "feedback_by_option": {
+                  "decide": "Correcto: if decide.",
+                  "itera": "for itera.",
+                  "define": "def define."
+                }
+              },
+              {
+                "id": "pc2",
+                "prompt": "Que hace for?",
+                "options": [
+                  {
+                    "id": "itera",
+                    "label": "Recorre elemento por elemento"
+                  },
+                  {
+                    "id": "decide",
+                    "label": "Decide una condicion"
+                  },
+                  {
+                    "id": "define",
+                    "label": "Define una funcion"
+                  }
+                ],
+                "correct_option": "itera",
+                "feedback_by_option": {
+                  "itera": "Correcto: for itera.",
+                  "decide": "if decide.",
+                  "define": "def define."
+                }
+              },
+              {
+                "id": "pc3",
+                "prompt": "Que es un acumulador?",
+                "options": [
+                  {
+                    "id": "var",
+                    "label": "Variable que se actualiza en cada iteracion"
+                  },
+                  {
+                    "id": "type",
+                    "label": "Un tipo de dato"
+                  },
+                  {
+                    "id": "func",
+                    "label": "Una funcion"
+                  }
+                ],
+                "correct_option": "var",
+                "feedback_by_option": {
+                  "var": "Correcto: acumula resultados.",
+                  "type": "No es un tipo.",
+                  "func": "No es una funcion."
+                }
+              },
+              {
+                "id": "pc4",
+                "prompt": "Que operador compara igualdad?",
+                "options": [
+                  {
+                    "id": "eq",
+                    "label": "=="
+                  },
+                  {
+                    "id": "assign",
+                    "label": "="
+                  },
+                  {
+                    "id": "and",
+                    "label": "and"
+                  }
+                ],
+                "correct_option": "eq",
+                "feedback_by_option": {
+                  "eq": "Correcto: == compara.",
+                  "assign": "= asigna.",
+                  "and": "and combina."
+                }
+              },
+              {
+                "id": "pc5",
+                "prompt": "Por que validar el encabezado CSV?",
+                "options": [
+                  {
+                    "id": "fields",
+                    "label": "Para acceder por nombre de columna"
+                  },
+                  {
+                    "id": "speed",
+                    "label": "Para acelerar la lectura"
+                  },
+                  {
+                    "id": "color",
+                    "label": "Para cambiar el formato"
+                  }
+                ],
+                "correct_option": "fields",
+                "feedback_by_option": {
+                  "fields": "Correcto: DictReader usa encabezados.",
+                  "speed": "No es por velocidad.",
+                  "color": "No cambia formato."
+                }
+              }
+            ],
+            "review_topics": {
+              "pc1": "Condicional if",
+              "pc2": "Bucles for",
+              "pc3": "Acumuladores",
+              "pc4": "Comparacion",
+              "pc5": "Validacion CSV"
+            }
+          }
+        },
+        {
+          "id": "python-lists-dicts",
+          "title": "Listas y diccionarios",
+          "objective": "Usar listas y diccionarios para organizar operaciones y resumir estados con procesadores fijos.",
+          "concepts": [
+            "Lista",
+            "Diccionario",
+            "Clave",
+            "Valor",
+            "get",
+            "Recorrido",
+            "Resumen"
+          ],
+          "explanation": [
+            "Una lista mantiene una secuencia ordenada; un diccionario asocia claves con valores.",
+            "El metodo get permite leer un valor con un predeterminado cuando la clave no existe.",
+            "Un diccionario de conteos es una forma comun de resumir estados.",
+            "Las practicas usan procesadores fijos; el alumno predice el resumen."
+          ],
+          "worked_example": {
+            "title": "Resumir estados en un diccionario",
+            "steps": [
+              "Se recorre cada fila y se lee el estado.",
+              "Se incrementa el conteo con get(estado, 0) + 1.",
+              "Se comparan los conteos con el total.",
+              "El procesador devuelve el resumen real."
+            ],
+            "result": "El diccionario resume estados de forma verificable."
+          },
+          "guided_practice": {
+            "id": "python-listdict-guided",
+            "type": "choice",
+            "title": "Elegir la estructura",
+            "instructions": "El escenario es ficticio. No se ejecuta codigo.",
+            "prompt": "Que estructura asocia claves con valores?",
+            "options": [
+              {
+                "id": "dict",
+                "label": "Diccionario"
+              },
+              {
+                "id": "list",
+                "label": "Lista"
+              },
+              {
+                "id": "str",
+                "label": "Texto"
+              }
+            ],
+            "correct_option": "dict",
+            "feedback_by_option": {
+              "dict": "Correcto: el diccionario asocia claves y valores.",
+              "list": "La lista se indexa por posicion.",
+              "str": "str es texto."
+            }
+          },
+          "independent_practice": {
+            "id": "python-listdict-independent",
+            "type": "python_result",
+            "title": "Sumar importes PENDIENTE",
+            "instructions": "Predice el importe total PENDIENTE con dos decimales. El backend procesa el fixture.",
+            "prompt": "Cual es el importe total de las filas PENDIENTE?",
+            "processor": "pending_amount_sum",
+            "answer_field": "total",
+            "accepted_answer": "270.00"
+          },
+          "verification": "Se ejecuta un procesador fijo y se contrasta la respuesta; no se acepta codigo.",
+          "common_errors": [
+            {
+              "error": "Usar lista donde se requiere clave.",
+              "cause": "La lista no asocia claves.",
+              "recovery": "Usa diccionario para claves."
+            },
+            {
+              "error": "Asumir que get devuelve cero siempre.",
+              "cause": "get usa predeterminado explicito.",
+              "recovery": "Define el predeterminado adecuadamente."
+            },
+            {
+              "error": "Sumar texto sin convertir.",
+              "cause": "CSV entrega texto.",
+              "recovery": "Convierte a float."
+            }
+          ],
+          "assessment": {
+            "id": "python-listdict-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "pl1",
+                "prompt": "Que estructura asocia claves con valores?",
+                "options": [
+                  {
+                    "id": "dict",
+                    "label": "Diccionario"
+                  },
+                  {
+                    "id": "list",
+                    "label": "Lista"
+                  },
+                  {
+                    "id": "bool",
+                    "label": "bool"
+                  }
+                ],
+                "correct_option": "dict",
+                "feedback_by_option": {
+                  "dict": "Correcto: diccionario.",
+                  "list": "Lista por posicion.",
+                  "bool": "bool es logico."
+                }
+              },
+              {
+                "id": "pl2",
+                "prompt": "Que hace get con predeterminado?",
+                "options": [
+                  {
+                    "id": "default",
+                    "label": "Devuelve el predeterminado si falta la clave"
+                  },
+                  {
+                    "id": "error",
+                    "label": "Lanza error siempre"
+                  },
+                  {
+                    "id": "delete",
+                    "label": "Elimina la clave"
+                  }
+                ],
+                "correct_option": "default",
+                "feedback_by_option": {
+                  "default": "Correcto: usa predeterminado.",
+                  "error": "No lanza error.",
+                  "delete": "No elimina."
+                }
+              },
+              {
+                "id": "pl3",
+                "prompt": "Que estructura mantiene orden por posicion?",
+                "options": [
+                  {
+                    "id": "list",
+                    "label": "Lista"
+                  },
+                  {
+                    "id": "dict",
+                    "label": "Diccionario"
+                  },
+                  {
+                    "id": "bool",
+                    "label": "bool"
+                  }
+                ],
+                "correct_option": "list",
+                "feedback_by_option": {
+                  "list": "Correcto: lista ordenada.",
+                  "dict": "Diccionario por clave.",
+                  "bool": "No es coleccion."
+                }
+              },
+              {
+                "id": "pl4",
+                "prompt": "Como resumir estados?",
+                "options": [
+                  {
+                    "id": "counts",
+                    "label": "Diccionario de conteos por estado"
+                  },
+                  {
+                    "id": "text",
+                    "label": "Texto concatenado"
+                  },
+                  {
+                    "id": "bool",
+                    "label": "Un valor logico"
+                  }
+                ],
+                "correct_option": "counts",
+                "feedback_by_option": {
+                  "counts": "Correcto: conteos por estado.",
+                  "text": "Texto no resume.",
+                  "bool": "No resume."
+                }
+              },
+              {
+                "id": "pl5",
+                "prompt": "Que tipo es el importe CSV antes de convertir?",
+                "options": [
+                  {
+                    "id": "str",
+                    "label": "str"
+                  },
+                  {
+                    "id": "float",
+                    "label": "float"
+                  },
+                  {
+                    "id": "int",
+                    "label": "int"
+                  }
+                ],
+                "correct_option": "str",
+                "feedback_by_option": {
+                  "str": "Correcto: CSV entrega texto.",
+                  "float": "Requiere conversion.",
+                  "int": "Requiere conversion."
+                }
+              }
+            ],
+            "review_topics": {
+              "pl1": "Listas",
+              "pl2": "Diccionarios",
+              "pl3": "get y predeterminados",
+              "pl4": "Resumen de estados",
+              "pl5": "Tipos CSV"
+            }
+          }
+        },
+        {
+          "id": "python-functions",
+          "title": "Funciones",
+          "objective": "Comprender funciones como unidades reutilizables y relacionarlas con los procesadores fijos del backend.",
+          "concepts": [
+            "Funcion",
+            "Parametro",
+            "Retorno",
+            "Alcance",
+            "Reutilizacion",
+            "Procesador"
+          ],
+          "explanation": [
+            "Una funcion agrupa una tarea con entradas (parametros) y una salida (retorno).",
+            "Las funciones facilitan probar y reutilizar logica, como contar estados o sumar importes.",
+            "El backend expone procesadores fijos que son funciones predefinidas; el alumno no envia codigo.",
+            "Un retorno explicito evita efectos colaterales y facilita la verificacion."
+          ],
+          "worked_example": {
+            "title": "Relacionar una funcion con su salida",
+            "steps": [
+              "La funcion de conteo recibe filas y devuelve un diccionario de conteos.",
+              "La funcion de suma recibe filas y devuelve el total PENDIENTE.",
+              "El alumno contrasta su prediccion con la salida real.",
+              "No se ejecuta codigo del alumno."
+            ],
+            "result": "La funcion encapsula la logica y devuelve un resultado verificable."
+          },
+          "guided_practice": {
+            "id": "python-func-guided",
+            "type": "choice",
+            "title": "Identificar la salida de una funcion",
+            "instructions": "El escenario es ficticio. No se ejecuta codigo.",
+            "prompt": "Que devuelve una funcion de conteo de estados?",
+            "options": [
+              {
+                "id": "dict",
+                "label": "Un diccionario con el conteo por estado"
+              },
+              {
+                "id": "str",
+                "label": "Un texto del archivo"
+              },
+              {
+                "id": "bool",
+                "label": "Un valor verdadero/falso"
+              }
+            ],
+            "correct_option": "dict",
+            "feedback_by_option": {
+              "dict": "Correcto: devuelve conteos por estado.",
+              "str": "No devuelve texto.",
+              "bool": "No es logico."
+            }
+          },
+          "independent_practice": {
+            "id": "python-func-independent",
+            "type": "python_result",
+            "title": "Total de filas procesadas",
+            "instructions": "Predice el total de filas del conjunto. El backend ejecuta el procesador fijo.",
+            "prompt": "Cuantas filas tiene el conjunto local?",
+            "processor": "basic_status_counts",
+            "answer_field": "total_rows",
+            "accepted_answer": "6"
+          },
+          "verification": "Se ejecuta un procesador fijo y se contrasta la respuesta; no se acepta codigo.",
+          "common_errors": [
+            {
+              "error": "Confundir parametro con retorno.",
+              "cause": "Son roles distintos.",
+              "recovery": "Distingue entrada y salida."
+            },
+            {
+              "error": "Esperar que el alumno envie codigo.",
+              "cause": "El backend solo ejecuta procesadores fijos.",
+              "recovery": "Usa ejercicios de prediccion."
+            },
+            {
+              "error": "Omitir el retorno.",
+              "cause": "La funcion no entrega resultado.",
+              "recovery": "Retorna un valor explicito."
+            }
+          ],
+          "assessment": {
+            "id": "python-func-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "pf1",
+                "prompt": "Que agrupa una tarea con entradas y salida?",
+                "options": [
+                  {
+                    "id": "function",
+                    "label": "Una funcion"
+                  },
+                  {
+                    "id": "list",
+                    "label": "Una lista"
+                  },
+                  {
+                    "id": "bool",
+                    "label": "Un bool"
+                  }
+                ],
+                "correct_option": "function",
+                "feedback_by_option": {
+                  "function": "Correcto: funcion.",
+                  "list": "Lista no agrupa asi.",
+                  "bool": "bool es logico."
+                }
+              },
+              {
+                "id": "pf2",
+                "prompt": "Que es un parametro?",
+                "options": [
+                  {
+                    "id": "input",
+                    "label": "Una entrada de la funcion"
+                  },
+                  {
+                    "id": "output",
+                    "label": "La salida"
+                  },
+                  {
+                    "id": "type",
+                    "label": "Un tipo"
+                  }
+                ],
+                "correct_option": "input",
+                "feedback_by_option": {
+                  "input": "Correcto: parametro es entrada.",
+                  "output": "Salida es retorno.",
+                  "type": "No es parametro."
+                }
+              },
+              {
+                "id": "pf3",
+                "prompt": "Que es el retorno?",
+                "options": [
+                  {
+                    "id": "output",
+                    "label": "La salida de la funcion"
+                  },
+                  {
+                    "id": "input",
+                    "label": "La entrada"
+                  },
+                  {
+                    "id": "name",
+                    "label": "El nombre"
+                  }
+                ],
+                "correct_option": "output",
+                "feedback_by_option": {
+                  "output": "Correcto: retorno es salida.",
+                  "input": "Entrada es parametro.",
+                  "name": "No es retorno."
+                }
+              },
+              {
+                "id": "pf4",
+                "prompt": "Que procesadores usa el backend?",
+                "options": [
+                  {
+                    "id": "fixed",
+                    "label": "Funciones predefinidas sobre el fixture"
+                  },
+                  {
+                    "id": "arbitrary",
+                    "label": "Codigo arbitrario del alumno"
+                  },
+                  {
+                    "id": "shell",
+                    "label": "Comandos de consola"
+                  }
+                ],
+                "correct_option": "fixed",
+                "feedback_by_option": {
+                  "fixed": "Correcto: procesadores fijos.",
+                  "arbitrary": "No se acepta codigo arbitrario.",
+                  "shell": "No se aceptan comandos."
+                }
+              },
+              {
+                "id": "pf5",
+                "prompt": "Por que devolver un valor explicito?",
+                "options": [
+                  {
+                    "id": "verify",
+                    "label": "Para verificar y reutilizar"
+                  },
+                  {
+                    "id": "speed",
+                    "label": "Para acelerar"
+                  },
+                  {
+                    "id": "color",
+                    "label": "Para formato"
+                  }
+                ],
+                "correct_option": "verify",
+                "feedback_by_option": {
+                  "verify": "Correcto: facilita verificacion.",
+                  "speed": "No es por velocidad.",
+                  "color": "No es formato."
+                }
+              }
+            ],
+            "review_topics": {
+              "pf1": "Funciones",
+              "pf2": "Parametros",
+              "pf3": "Retorno",
+              "pf4": "Procesadores fijos",
+              "pf5": "Verificacion"
+            }
+          }
+        },
+        {
+          "id": "python-csv-errors",
+          "title": "Lectura de CSV y manejo de errores",
+          "objective": "Leer y resumir un CSV sintetico y manejar errores de datos sin asumir valores faltantes.",
+          "concepts": [
+            "csv.DictReader",
+            "Codificacion",
+            "FileNotFoundError",
+            "Validacion",
+            "Importe",
+            "Automatizacion"
+          ],
+          "explanation": [
+            "El modulo csv permite recorrer filas respetando delimitadores y encabezados.",
+            "Declarar codificacion y newline facilita una lectura reproducible.",
+            "Manejar FileNotFoundError o datos invalidos hace visible el fallo en lugar de ocultarlo.",
+            "Las practicas ejecutan procesadores fijos sobre el fixture; no se acepta codigo del alumno."
+          ],
+          "worked_example": {
+            "title": "Resumir importes por estado",
+            "steps": [
+              "Se abre el CSV con codificacion UTF-8.",
+              "Se recorre cada fila y se valida el importe.",
+              "Se acumula el total por estado.",
+              "El procesador devuelve el resumen real."
+            ],
+            "result": "La lectura y validacion producen un resumen verificable."
+          },
+          "guided_practice": {
+            "id": "python-csv-guided",
+            "type": "choice",
+            "title": "Elegir el lector adecuado",
+            "instructions": "El escenario es ficticio. No se ejecuta codigo.",
+            "prompt": "Que entrega cada fila como diccionario por columna?",
+            "options": [
+              {
+                "id": "dictreader",
+                "label": "csv.DictReader"
+              },
+              {
+                "id": "reader",
+                "label": "csv.reader posicional"
+              },
+              {
+                "id": "shell",
+                "label": "shell"
+              }
+            ],
+            "correct_option": "dictreader",
+            "feedback_by_option": {
+              "dictreader": "Correcto: DictReader por columna.",
+              "reader": "reader es posicional.",
+              "shell": "shell no lee CSV."
+            }
+          },
+          "independent_practice": {
+            "id": "python-csv-independent",
+            "type": "python_result",
+            "title": "Importe total ERROR",
+            "instructions": "Predice el importe total de las filas ERROR con dos decimales. El backend procesa el fixture.",
+            "prompt": "Cual es el importe total de las filas ERROR?",
+            "processor": "capstone_summary",
+            "answer_field": "error_amount_total",
+            "accepted_answer": "620.50"
+          },
+          "verification": "Se ejecuta un procesador fijo y se contrasta la respuesta; no se acepta codigo.",
+          "common_errors": [
+            {
+              "error": "Capturar excepciones y continuar en silencio.",
+              "cause": "El resultado parece valido aunque falten datos.",
+              "recovery": "Maneja errores esperados y comunica el contexto."
+            },
+            {
+              "error": "Asumir cero ante importe faltante.",
+              "cause": "Cambia el total y oculta el problema.",
+              "recovery": "Valida y reporta la fila."
+            },
+            {
+              "error": "Contar lineas sin encabezado.",
+              "cause": "CSV tiene encabezado.",
+              "recovery": "Usa DictReader."
+            }
+          ],
+          "assessment": {
+            "id": "python-csv-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "pce1",
+                "prompt": "Que usa DictReader?",
+                "options": [
+                  {
+                    "id": "dict",
+                    "label": "Entrega filas como diccionarios por columna"
+                  },
+                  {
+                    "id": "list",
+                    "label": "Entrega listas por posicion"
+                  },
+                  {
+                    "id": "num",
+                    "label": "Convierte a numeros"
+                  }
+                ],
+                "correct_option": "dict",
+                "feedback_by_option": {
+                  "dict": "Correcto: por columna.",
+                  "list": "Eso es reader.",
+                  "num": "No convierte."
+                }
+              },
+              {
+                "id": "pce2",
+                "prompt": "Que excepcion ocurre si falta el archivo?",
+                "options": [
+                  {
+                    "id": "fnf",
+                    "label": "FileNotFoundError"
+                  },
+                  {
+                    "id": "value",
+                    "label": "ValueError"
+                  },
+                  {
+                    "id": "key",
+                    "label": "KeyError"
+                  }
+                ],
+                "correct_option": "fnf",
+                "feedback_by_option": {
+                  "fnf": "Correcto: FileNotFoundError.",
+                  "value": "ValueError es de valor.",
+                  "key": "KeyError es de clave."
+                }
+              },
+              {
+                "id": "pce3",
+                "prompt": "Que hacer con importe faltante?",
+                "options": [
+                  {
+                    "id": "validate",
+                    "label": "Validar y reportar"
+                  },
+                  {
+                    "id": "zero",
+                    "label": "Asumir cero"
+                  },
+                  {
+                    "id": "skip",
+                    "label": "Omitir"
+                  }
+                ],
+                "correct_option": "validate",
+                "feedback_by_option": {
+                  "validate": "Correcto: valida.",
+                  "zero": "Cambia total.",
+                  "skip": "Oculta."
+                }
+              },
+              {
+                "id": "pce4",
+                "prompt": "Que codificacion se declara al abrir?",
+                "options": [
+                  {
+                    "id": "utf8",
+                    "label": "UTF-8"
+                  },
+                  {
+                    "id": "latin",
+                    "label": "latin-1"
+                  },
+                  {
+                    "id": "none",
+                    "label": "ninguna"
+                  }
+                ],
+                "correct_option": "utf8",
+                "feedback_by_option": {
+                  "utf8": "Correcto: UTF-8.",
+                  "latin": "No es la declarada.",
+                  "none": "Se declara explicitamente."
+                }
+              },
+              {
+                "id": "pce5",
+                "prompt": "Que hace visible un fallo de datos?",
+                "options": [
+                  {
+                    "id": "report",
+                    "label": "Manejar y comunicar el error"
+                  },
+                  {
+                    "id": "hide",
+                    "label": "Ocultarlo"
+                  },
+                  {
+                    "id": "assume",
+                    "label": "Asumir cero"
+                  }
+                ],
+                "correct_option": "report",
+                "feedback_by_option": {
+                  "report": "Correcto: comunica.",
+                  "hide": "Oculta.",
+                  "assume": "Asume."
+                }
+              }
+            ],
+            "review_topics": {
+              "pce1": "csv.DictReader",
+              "pce2": "Codificacion",
+              "pce3": "FileNotFoundError",
+              "pce4": "Validacion de importes",
+              "pce5": "Automatizacion segura"
             }
           }
         }
@@ -782,6 +3098,1231 @@
               "ps3": "Contenido verificable de un ticket",
               "ps4": "Correlación y confirmación de causa raíz",
               "ps5": "Comunicación de incertidumbre y escalamiento"
+            }
+          }
+        },
+        {
+          "id": "support-production-function",
+          "title": "Funcion del soporte de produccion",
+          "objective": "Explicar el rol del soporte de produccion y su relacion con incidentes, problemas y requerimientos.",
+          "concepts": [
+            "Soporte de produccion",
+            "Incidente",
+            "Problema",
+            "Requerimiento",
+            "Continuidad",
+            "Comunicacion"
+          ],
+          "explanation": [
+            "El soporte de produccion investiga interrupciones y degradaciones no planificadas y documenta resoluciones o escalamientos.",
+            "Un incidente es una interrupcion o degradacion; un problema busca la causa subyacente; un requerimiento pide un cambio o servicio.",
+            "La continuidad depende de registrar evidencia, acciones y siguiente paso para que otro equipo pueda continuar.",
+            "Los escenarios son sinteticos; no representan servicios reales."
+          ],
+          "worked_example": {
+            "title": "Clasificar el tipo de trabajo",
+            "steps": [
+              "Un reporte indica que una funcion critica esta degradada.",
+              "Es un incidente, no un requerimiento ni un problema cerrado.",
+              "Se registra el sintoma y el alcance observado.",
+              "Se define el siguiente paso sin inventar causa."
+            ],
+            "result": "El trabajo se clasifica como incidente con evidencia y siguiente paso."
+          },
+          "guided_practice": {
+            "id": "support-func-guided",
+            "type": "choice",
+            "title": "Clasificar el trabajo",
+            "instructions": "El escenario es ficticio.",
+            "prompt": "Una funcion critica esta degradada sin cambio planificado. Que tipo de trabajo es?",
+            "options": [
+              {
+                "id": "incident",
+                "label": "Incidente"
+              },
+              {
+                "id": "request",
+                "label": "Requerimiento"
+              },
+              {
+                "id": "problem-closed",
+                "label": "Problema cerrado"
+              }
+            ],
+            "correct_option": "incident",
+            "feedback_by_option": {
+              "incident": "Correcto: es una interrupcion no planificada.",
+              "request": "Un requerimiento pide un cambio.",
+              "problem-closed": "No es un problema cerrado."
+            }
+          },
+          "independent_practice": {
+            "id": "support-func-independent",
+            "type": "choice",
+            "title": "Elegir el objetivo del soporte",
+            "instructions": "Usa solo el enunciado.",
+            "prompt": "Cual es el objetivo principal del soporte de produccion?",
+            "options": [
+              {
+                "id": "restore",
+                "label": "Investigar y documentar o escalar con evidencia"
+              },
+              {
+                "id": "blame",
+                "label": "Asignar culpa sin datos"
+              },
+              {
+                "id": "hide",
+                "label": "Ocultar el incidente"
+              }
+            ],
+            "correct_option": "restore",
+            "feedback_by_option": {
+              "restore": "Correcto: investiga y documenta con evidencia.",
+              "blame": "No se asigna culpa sin datos.",
+              "hide": "No se oculta."
+            }
+          },
+          "verification": "Se verifica la clasificacion del rol; no se ejecutan acciones reales.",
+          "common_errors": [
+            {
+              "error": "Confundir incidente con requerimiento.",
+              "cause": "Son flujos distintos.",
+              "recovery": "Clasifica segun interrupcion o solicitud."
+            },
+            {
+              "error": "Asignar causa sin evidencia.",
+              "cause": "Se omite la diferencia hecho/hipotesis.",
+              "recovery": "Etiqueta hipotesis y datos faltantes."
+            },
+            {
+              "error": "No documentar el siguiente paso.",
+              "cause": "Rompe la continuidad.",
+              "recovery": "Registra evidencia y responsable."
+            }
+          ],
+          "assessment": {
+            "id": "support-func-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "sf1",
+                "prompt": "Que es un incidente?",
+                "options": [
+                  {
+                    "id": "incident",
+                    "label": "Interrupcion o degradacion no planificada"
+                  },
+                  {
+                    "id": "request",
+                    "label": "Un cambio planificado"
+                  },
+                  {
+                    "id": "report",
+                    "label": "Un documento"
+                  }
+                ],
+                "correct_option": "incident",
+                "feedback_by_option": {
+                  "incident": "Correcto: interrupcion no planificada.",
+                  "request": "Eso es requerimiento.",
+                  "report": "Un reporte no es incidente."
+                }
+              },
+              {
+                "id": "sf2",
+                "prompt": "Que busca un problema?",
+                "options": [
+                  {
+                    "id": "cause",
+                    "label": "La causa subyacente de incidentes"
+                  },
+                  {
+                    "id": "fix",
+                    "label": "Un cambio de UI"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Cerrar sin datos"
+                  }
+                ],
+                "correct_option": "cause",
+                "feedback_by_option": {
+                  "cause": "Correcto: causa subyacente.",
+                  "fix": "No es un cambio de UI.",
+                  "close": "No cierra sin datos."
+                }
+              },
+              {
+                "id": "sf3",
+                "prompt": "Que es un requerimiento?",
+                "options": [
+                  {
+                    "id": "request",
+                    "label": "Una solicitud de cambio o servicio"
+                  },
+                  {
+                    "id": "incident",
+                    "label": "Una interrupcion"
+                  },
+                  {
+                    "id": "cause",
+                    "label": "Una causa raiz"
+                  }
+                ],
+                "correct_option": "request",
+                "feedback_by_option": {
+                  "request": "Correcto: solicitud.",
+                  "incident": "Eso es incidente.",
+                  "cause": "No es causa."
+                }
+              },
+              {
+                "id": "sf4",
+                "prompt": "Que facilita la continuidad?",
+                "options": [
+                  {
+                    "id": "evidence",
+                    "label": "Evidencia, acciones y siguiente paso"
+                  },
+                  {
+                    "id": "guess",
+                    "label": "Una suposicion"
+                  },
+                  {
+                    "id": "silence",
+                    "label": "Silencio"
+                  }
+                ],
+                "correct_option": "evidence",
+                "feedback_by_option": {
+                  "evidence": "Correcto: continuidad.",
+                  "guess": "No facilita.",
+                  "silence": "No facilita."
+                }
+              },
+              {
+                "id": "sf5",
+                "prompt": "Que hacer si la causa es desconocida?",
+                "options": [
+                  {
+                    "id": "state",
+                    "label": "Declarar desconocida y escalar"
+                  },
+                  {
+                    "id": "invent",
+                    "label": "Inventar causa"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Cerrar"
+                  }
+                ],
+                "correct_option": "state",
+                "feedback_by_option": {
+                  "state": "Correcto: declara y escala.",
+                  "invent": "No inventa.",
+                  "close": "No cierra."
+                }
+              }
+            ],
+            "review_topics": {
+              "sf1": "Rol del soporte",
+              "sf2": "Incidente vs problema",
+              "sf3": "Requerimientos",
+              "sf4": "Continuidad",
+              "sf5": "Causa desconocida"
+            }
+          }
+        },
+        {
+          "id": "support-classification-severity",
+          "title": "Clasificacion y severidad",
+          "objective": "Clasificar incidentes por tipo y priorizar segun impacto y urgencia sin asignar severidad por intuicion.",
+          "concepts": [
+            "Clasificacion",
+            "Tipo",
+            "Dominio",
+            "Impacto",
+            "Urgencia",
+            "Prioridad",
+            "Severidad",
+            "SLA"
+          ],
+          "explanation": [
+            "Clasificar un incidente identifica su tipo (aplicacion, red, dependencia, configuracion) y su dominio (servicio, infraestructura, datos).",
+            "Priorizar considera impacto, urgencia y acuerdos de nivel de servicio; la severidad sigue la politica del equipo.",
+            "Un porcentaje de fallas cuantificado y una funcion critica afectada justifican prioridad alta.",
+            "Los escenarios son sinteticos; no se consultan servicios reales."
+          ],
+          "worked_example": {
+            "title": "Priorizar una degradacion",
+            "steps": [
+              "El 8 % de las solicitudes de una funcion critica fallan durante 15 minutos.",
+              "Es una degradacion con impacto cuantificado en una funcion critica.",
+              "Se asigna prioridad alta segun impacto y urgencia.",
+              "Se documenta el criterio sin inventar causa."
+            ],
+            "result": "La prioridad alta se sustenta en impacto y urgencia observados."
+          },
+          "guided_practice": {
+            "id": "support-class-guided",
+            "type": "choice",
+            "title": "Clasificar y priorizar",
+            "instructions": "El escenario es ficticio.",
+            "prompt": "El 8 % de las solicitudes de una funcion critica fallan. Como se clasifica?",
+            "options": [
+              {
+                "id": "degradation-high",
+                "label": "Degradacion, prioridad alta"
+              },
+              {
+                "id": "request-low",
+                "label": "Requerimiento, prioridad baja"
+              },
+              {
+                "id": "problem-unknown",
+                "label": "Problema, prioridad media"
+              }
+            ],
+            "correct_option": "degradation-high",
+            "feedback_by_option": {
+              "degradation-high": "Correcto: degradacion con impacto critico.",
+              "request-low": "No es un requerimiento.",
+              "problem-unknown": "Es un incidente activo."
+            }
+          },
+          "independent_practice": {
+            "id": "support-class-independent",
+            "type": "choice",
+            "title": "Elegir el criterio de prioridad",
+            "instructions": "Usa solo el enunciado.",
+            "prompt": "Que justifica prioridad alta?",
+            "options": [
+              {
+                "id": "impact",
+                "label": "Impacto critico y fallas cuantificadas"
+              },
+              {
+                "id": "color",
+                "label": "El color del tablero"
+              },
+              {
+                "id": "name",
+                "label": "El nombre del cliente"
+              }
+            ],
+            "correct_option": "impact",
+            "feedback_by_option": {
+              "impact": "Correcto: impacto y fallas cuantificadas.",
+              "color": "El color no decide.",
+              "name": "El nombre no decide."
+            }
+          },
+          "verification": "Se verifica la clasificacion y priorizacion; no se consultan servicios reales.",
+          "common_errors": [
+            {
+              "error": "Asignar severidad por intuicion.",
+              "cause": "No sigue la politica.",
+              "recovery": "Aplica criterios de impacto y urgencia."
+            },
+            {
+              "error": "Confundir prioridad con causa.",
+              "cause": "Son dimensiones distintas.",
+              "recovery": "Separa priorizacion de diagnostico."
+            },
+            {
+              "error": "Priorizar sin cuantificar impacto.",
+              "cause": "Falta evidencia.",
+              "recovery": "Registra porcentajes y alcance."
+            }
+          ],
+          "assessment": {
+            "id": "support-class-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "sc1",
+                "prompt": "Que considera la prioridad?",
+                "options": [
+                  {
+                    "id": "impact",
+                    "label": "Impacto, urgencia y SLA"
+                  },
+                  {
+                    "id": "color",
+                    "label": "Color"
+                  },
+                  {
+                    "id": "name",
+                    "label": "Nombre"
+                  }
+                ],
+                "correct_option": "impact",
+                "feedback_by_option": {
+                  "impact": "Correcto: impacto y urgencia.",
+                  "color": "No.",
+                  "name": "No."
+                }
+              },
+              {
+                "id": "sc2",
+                "prompt": "Que es clasificar un incidente?",
+                "options": [
+                  {
+                    "id": "type",
+                    "label": "Identificar tipo y dominio"
+                  },
+                  {
+                    "id": "blame",
+                    "label": "Asignar culpa"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Cerrar"
+                  }
+                ],
+                "correct_option": "type",
+                "feedback_by_option": {
+                  "type": "Correcto: tipo y dominio.",
+                  "blame": "No.",
+                  "close": "No."
+                }
+              },
+              {
+                "id": "sc3",
+                "prompt": "Que justifica prioridad alta?",
+                "options": [
+                  {
+                    "id": "critical",
+                    "label": "Funcion critica con fallas cuantificadas"
+                  },
+                  {
+                    "id": "guess",
+                    "label": "Una suposicion"
+                  },
+                  {
+                    "id": "silent",
+                    "label": "Silencio"
+                  }
+                ],
+                "correct_option": "critical",
+                "feedback_by_option": {
+                  "critical": "Correcto: impacto critico.",
+                  "guess": "No.",
+                  "silent": "No."
+                }
+              },
+              {
+                "id": "sc4",
+                "prompt": "Que es severidad?",
+                "options": [
+                  {
+                    "id": "gravity",
+                    "label": "Gravedad tecnica segun politica"
+                  },
+                  {
+                    "id": "priority",
+                    "label": "Orden de trabajo"
+                  },
+                  {
+                    "id": "cause",
+                    "label": "Causa raiz"
+                  }
+                ],
+                "correct_option": "gravity",
+                "feedback_by_option": {
+                  "gravity": "Correcto: gravedad segun politica.",
+                  "priority": "Eso es prioridad.",
+                  "cause": "No es causa."
+                }
+              },
+              {
+                "id": "sc5",
+                "prompt": "Priorizar prueba la causa?",
+                "options": [
+                  {
+                    "id": "no",
+                    "label": "No, es dimension distinta"
+                  },
+                  {
+                    "id": "yes",
+                    "label": "Si"
+                  },
+                  {
+                    "id": "always",
+                    "label": "Si"
+                  }
+                ],
+                "correct_option": "no",
+                "feedback_by_option": {
+                  "no": "Correcto: no prueba causa.",
+                  "yes": "No.",
+                  "always": "No."
+                }
+              }
+            ],
+            "review_topics": {
+              "sc1": "Clasificacion",
+              "sc2": "Impacto y urgencia",
+              "sc3": "Prioridad",
+              "sc4": "Severidad y politica",
+              "sc5": "Evidencia"
+            }
+          }
+        },
+        {
+          "id": "support-log-reading",
+          "title": "Lectura e interpretacion de logs",
+          "objective": "Leer logs sinteticos y distinguir ERROR, PENDIENTE y OK sin inferir causas no observadas.",
+          "concepts": [
+            "Log",
+            "Linea",
+            "Marca de tiempo",
+            "Nivel",
+            "ERROR",
+            "PENDIENTE",
+            "OK",
+            "Correlacion"
+          ],
+          "explanation": [
+            "Un log registra eventos con contexto como hora, nivel e identificador.",
+            "ERROR indica un fallo senalado por la fuente; PENDIENTE requiere seguimiento; OK indica estado correcto observado.",
+            "Una linea ERROR no prueba causa raiz; debe correlacionarse con otras senales.",
+            "Los escenarios son sinteticos; no se leen logs reales."
+          ],
+          "worked_example": {
+            "title": "Interpretar una linea PENDIENTE",
+            "steps": [
+              "El log registra una operacion PENDIENTE a las 10:14.",
+              "No hay evento posterior que confirme resultado.",
+              "Se documenta el estado y los datos faltantes.",
+              "No se etiqueta como ERROR ni como resuelta."
+            ],
+            "result": "El estado PENDIENTE se conserva sin inferir transiciones faltantes."
+          },
+          "guided_practice": {
+            "id": "support-log-guided",
+            "type": "choice",
+            "title": "Clasificar un estado",
+            "instructions": "El escenario es ficticio.",
+            "prompt": "El log registra PENDIENTE sin evento posterior. Que debe registrar el analista?",
+            "options": [
+              {
+                "id": "track",
+                "label": "Estado pendiente observado; faltan confirmacion y evento posterior"
+              },
+              {
+                "id": "failed",
+                "label": "ERROR confirmado"
+              },
+              {
+                "id": "resolved",
+                "label": "Resuelta correctamente"
+              }
+            ],
+            "correct_option": "track",
+            "feedback_by_option": {
+              "track": "Correcto: describe estado y datos faltantes.",
+              "failed": "No hay ERROR.",
+              "resolved": "No hay resolucion."
+            }
+          },
+          "independent_practice": {
+            "id": "support-log-independent",
+            "type": "choice",
+            "title": "Interpretar una coincidencia ERROR",
+            "instructions": "Usa solo el enunciado.",
+            "prompt": "Un grep encuentra ERROR. Que permite concluir?",
+            "options": [
+              {
+                "id": "observed",
+                "label": "Hay una coincidencia que debe correlacionarse"
+              },
+              {
+                "id": "root",
+                "label": "La causa raiz esta confirmada"
+              },
+              {
+                "id": "fixed",
+                "label": "El incidente esta resuelto"
+              }
+            ],
+            "correct_option": "observed",
+            "feedback_by_option": {
+              "observed": "Correcto: evidencia a correlacionar.",
+              "root": "No confirma causa.",
+              "fixed": "No confirma recuperacion."
+            }
+          },
+          "verification": "Se verifica la lectura de estados; no se leen logs reales.",
+          "common_errors": [
+            {
+              "error": "Tratar PENDIENTE como ERROR.",
+              "cause": "No equivale a fallo.",
+              "recovery": "Registra el estado observado."
+            },
+            {
+              "error": "Interpretar ERROR como causa raiz.",
+              "cause": "No correlaciona dependencias.",
+              "recovery": "Cita linea y busca contexto."
+            },
+            {
+              "error": "Leer todo el log sin acotar.",
+              "cause": "Oculta evidencia relevante.",
+              "recovery": "Usa filtros y rangos."
+            }
+          ],
+          "assessment": {
+            "id": "support-log-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "sl1",
+                "prompt": "Que indica ERROR en un log?",
+                "options": [
+                  {
+                    "id": "error",
+                    "label": "Un fallo senalado por la fuente"
+                  },
+                  {
+                    "id": "ok",
+                    "label": "Un estado correcto"
+                  },
+                  {
+                    "id": "pending",
+                    "label": "Un seguimiento"
+                  }
+                ],
+                "correct_option": "error",
+                "feedback_by_option": {
+                  "error": "Correcto: fallo senalado.",
+                  "ok": "No es correcto.",
+                  "pending": "No es seguimiento."
+                }
+              },
+              {
+                "id": "sl2",
+                "prompt": "Que indica PENDIENTE?",
+                "options": [
+                  {
+                    "id": "track",
+                    "label": "Requiere seguimiento; resultado desconocido"
+                  },
+                  {
+                    "id": "error",
+                    "label": "Fallo confirmado"
+                  },
+                  {
+                    "id": "ok",
+                    "label": "Exito confirmado"
+                  }
+                ],
+                "correct_option": "track",
+                "feedback_by_option": {
+                  "track": "Correcto: seguimiento.",
+                  "error": "No es fallo.",
+                  "ok": "No es exito."
+                }
+              },
+              {
+                "id": "sl3",
+                "prompt": "Que indica OK?",
+                "options": [
+                  {
+                    "id": "ok",
+                    "label": "Estado correcto observado"
+                  },
+                  {
+                    "id": "error",
+                    "label": "Fallo"
+                  },
+                  {
+                    "id": "pending",
+                    "label": "Seguimiento"
+                  }
+                ],
+                "correct_option": "ok",
+                "feedback_by_option": {
+                  "ok": "Correcto: correcto observado.",
+                  "error": "No es fallo.",
+                  "pending": "No es seguimiento."
+                }
+              },
+              {
+                "id": "sl4",
+                "prompt": "Una coincidencia ERROR prueba causa raiz?",
+                "options": [
+                  {
+                    "id": "no",
+                    "label": "No, requiere correlacion"
+                  },
+                  {
+                    "id": "yes",
+                    "label": "Si"
+                  },
+                  {
+                    "id": "always",
+                    "label": "Si"
+                  }
+                ],
+                "correct_option": "no",
+                "feedback_by_option": {
+                  "no": "Correcto: no prueba.",
+                  "yes": "No.",
+                  "always": "No."
+                }
+              },
+              {
+                "id": "sl5",
+                "prompt": "Que hacer con una linea ERROR?",
+                "options": [
+                  {
+                    "id": "correlate",
+                    "label": "Citar y correlacionar con contexto"
+                  },
+                  {
+                    "id": "assume",
+                    "label": "Asumir causa"
+                  },
+                  {
+                    "id": "ignore",
+                    "label": "Ignorar"
+                  }
+                ],
+                "correct_option": "correlate",
+                "feedback_by_option": {
+                  "correlate": "Correcto: correlaciona.",
+                  "assume": "No asume.",
+                  "ignore": "No ignora."
+                }
+              }
+            ],
+            "review_topics": {
+              "sl1": "Estados del log",
+              "sl2": "ERROR",
+              "sl3": "PENDIENTE",
+              "sl4": "OK",
+              "sl5": "Correlacion"
+            }
+          }
+        },
+        {
+          "id": "support-error-anomalies",
+          "title": "Identificacion de errores y anomalias",
+          "objective": "Detectar incrementos de errores y anomalias en datos sinteticos y separar senal de causa.",
+          "concepts": [
+            "Anomalia",
+            "Incremento",
+            "Tendencia",
+            "Senal",
+            "Umbral",
+            "Correlacion",
+            "Impacto"
+          ],
+          "explanation": [
+            "Una anomalia es un cambio que se aparta del comportamiento esperado; un incremento de errores es una senal, no una causa.",
+            "Comparar un intervalo con una base permite cuantificar el cambio sin afirmar origen.",
+            "Un umbral o alerta confirma una condicion, no su causa raiz.",
+            "Los escenarios son sinteticos; no se consultan metricas reales."
+          ],
+          "worked_example": {
+            "title": "Interpretar un aumento de errores",
+            "steps": [
+              "El intervalo observado muestra mas errores que la base.",
+              "Es una senal que requiere correlacion.",
+              "No se declara causa raiz por el aumento.",
+              "Se documenta el intervalo y el siguiente paso."
+            ],
+            "result": "El aumento se documenta como senal a correlacionar."
+          },
+          "guided_practice": {
+            "id": "support-anom-guided",
+            "type": "choice",
+            "title": "Interpretar un aumento",
+            "instructions": "El escenario es ficticio.",
+            "prompt": "El volumen de errores sube respecto a la base. Que es?",
+            "options": [
+              {
+                "id": "signal",
+                "label": "Una senal que requiere correlacion"
+              },
+              {
+                "id": "cause",
+                "label": "Una causa confirmada"
+              },
+              {
+                "id": "resolved",
+                "label": "Una recuperacion"
+              }
+            ],
+            "correct_option": "signal",
+            "feedback_by_option": {
+              "signal": "Correcto: senal a correlacionar.",
+              "cause": "No es causa confirmada.",
+              "resolved": "No es recuperacion."
+            }
+          },
+          "independent_practice": {
+            "id": "support-anom-independent",
+            "type": "choice",
+            "title": "Elegir el siguiente paso",
+            "instructions": "Usa solo el enunciado.",
+            "prompt": "Tras un aumento de errores sin cambio de permisos, que hacer?",
+            "options": [
+              {
+                "id": "correlate",
+                "label": "Correlacionar con dependencias y datos faltantes"
+              },
+              {
+                "id": "blame",
+                "label": "Declarar IAM culpable"
+              },
+              {
+                "id": "close",
+                "label": "Cerrar"
+              }
+            ],
+            "correct_option": "correlate",
+            "feedback_by_option": {
+              "correlate": "Correcto: correlaciona.",
+              "blame": "No declara culpable.",
+              "close": "No cierra."
+            }
+          },
+          "verification": "Se verifica la interpretacion de senales; no se consultan metricas reales.",
+          "common_errors": [
+            {
+              "error": "Declarar causa raiz por un aumento.",
+              "cause": "La senal no identifica origen.",
+              "recovery": "Correlaciona antes de concluir."
+            },
+            {
+              "error": "Tratar una alerta como prueba causal.",
+              "cause": "La alerta confirma condicion, no causa.",
+              "recovery": "Correlaciona dimensiones y ventana."
+            },
+            {
+              "error": "Afirmar alcance total sin datos.",
+              "cause": "El reporte es parcial.",
+              "recovery": "Limita el alcance a lo observado."
+            }
+          ],
+          "assessment": {
+            "id": "support-anom-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "sa1",
+                "prompt": "Que es una anomalia?",
+                "options": [
+                  {
+                    "id": "change",
+                    "label": "Un cambio que se aparta de lo esperado"
+                  },
+                  {
+                    "id": "cause",
+                    "label": "Una causa raiz"
+                  },
+                  {
+                    "id": "fix",
+                    "label": "Una correccion"
+                  }
+                ],
+                "correct_option": "change",
+                "feedback_by_option": {
+                  "change": "Correcto: apartamiento.",
+                  "cause": "No es causa.",
+                  "fix": "No es correccion."
+                }
+              },
+              {
+                "id": "sa2",
+                "prompt": "Un aumento de errores es?",
+                "options": [
+                  {
+                    "id": "signal",
+                    "label": "Una senal a correlacionar"
+                  },
+                  {
+                    "id": "cause",
+                    "label": "Causa confirmada"
+                  },
+                  {
+                    "id": "resolved",
+                    "label": "Recuperacion"
+                  }
+                ],
+                "correct_option": "signal",
+                "feedback_by_option": {
+                  "signal": "Correcto: senal.",
+                  "cause": "No confirmada.",
+                  "resolved": "No."
+                }
+              },
+              {
+                "id": "sa3",
+                "prompt": "Que confirma una alerta?",
+                "options": [
+                  {
+                    "id": "condition",
+                    "label": "Una condicion, no la causa"
+                  },
+                  {
+                    "id": "cause",
+                    "label": "La causa raiz"
+                  },
+                  {
+                    "id": "fix",
+                    "label": "La correccion"
+                  }
+                ],
+                "correct_option": "condition",
+                "feedback_by_option": {
+                  "condition": "Correcto: condicion.",
+                  "cause": "No causa.",
+                  "fix": "No correccion."
+                }
+              },
+              {
+                "id": "sa4",
+                "prompt": "Que hacer tras un aumento sin cambio de permisos?",
+                "options": [
+                  {
+                    "id": "correlate",
+                    "label": "Correlacionar con dependencias"
+                  },
+                  {
+                    "id": "blame",
+                    "label": "Declarar IAM"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Cerrar"
+                  }
+                ],
+                "correct_option": "correlate",
+                "feedback_by_option": {
+                  "correlate": "Correcto: correlaciona.",
+                  "blame": "No.",
+                  "close": "No."
+                }
+              },
+              {
+                "id": "sa5",
+                "prompt": "El alcance total se afirma sin datos?",
+                "options": [
+                  {
+                    "id": "no",
+                    "label": "No, es parcial"
+                  },
+                  {
+                    "id": "yes",
+                    "label": "Si"
+                  },
+                  {
+                    "id": "always",
+                    "label": "Si"
+                  }
+                ],
+                "correct_option": "no",
+                "feedback_by_option": {
+                  "no": "Correcto: parcial.",
+                  "yes": "No.",
+                  "always": "No."
+                }
+              }
+            ],
+            "review_topics": {
+              "sa1": "Anomalias",
+              "sa2": "Senales",
+              "sa3": "Alertas y umbrales",
+              "sa4": "Correlacion",
+              "sa5": "Alcance"
+            }
+          }
+        },
+        {
+          "id": "support-evidence-documentation",
+          "title": "Diagnostico basado en evidencias y documentacion",
+          "objective": "Redactar un informe de incidente que separe hechos, hipotesis y datos faltantes y proponga un escalamiento seguro.",
+          "concepts": [
+            "Diagnostico",
+            "Evidencia",
+            "Hipotesis",
+            "Hechos",
+            "Datos faltantes",
+            "Escalamiento",
+            "Informe"
+          ],
+          "explanation": [
+            "Un diagnostico basado en evidencias separa lo observado de lo inferido y declara lo que falta.",
+            "Un informe util incluye sintoma, hora, alcance, evidencia, acciones, hipotesis y siguiente paso.",
+            "Escalar con evidencia concreta evita que otro equipo repita la investigacion.",
+            "Los escenarios son sinteticos; no se consultan servicios reales."
+          ],
+          "worked_example": {
+            "title": "Redactar un escalamiento",
+            "steps": [
+              "Hecho: el ERROR se repite en la ventana observada.",
+              "Hipotesis: la dependencia podria estar involucrada, sin confirmar.",
+              "Faltante: correlacion de la dependencia y evento posterior.",
+              "Siguiente paso: escalar con la evidencia y pedir verificacion."
+            ],
+            "result": "El informe conserva evidencia, incertidumbre y siguiente paso."
+          },
+          "guided_practice": {
+            "id": "support-doc-guided",
+            "type": "choice",
+            "title": "Elegir el contenido del informe",
+            "instructions": "El escenario es ficticio.",
+            "prompt": "Que debe incluir un informe de incidente?",
+            "options": [
+              {
+                "id": "evidence",
+                "label": "Evidencia, hipotesis y siguiente paso"
+              },
+              {
+                "id": "blame",
+                "label": "Una culpa sin datos"
+              },
+              {
+                "id": "silence",
+                "label": "Silencio"
+              }
+            ],
+            "correct_option": "evidence",
+            "feedback_by_option": {
+              "evidence": "Correcto: evidencia e hipotesis.",
+              "blame": "No culpa sin datos.",
+              "silence": "No silencio."
+            }
+          },
+          "independent_practice": {
+            "id": "support-doc-independent",
+            "type": "incident_report",
+            "title": "Documentar un incidente con evidencia",
+            "instructions": "Completa el informe separando observacion, causa no confirmada y siguiente paso.",
+            "prompt": "Un ERROR repetido aparece sin identificar la dependencia. Documenta el estado, la causa y el siguiente paso.",
+            "fields": [
+              {
+                "id": "observed",
+                "label": "Estado observado",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "error",
+                    "label": "ERROR repetido observado"
+                  },
+                  {
+                    "id": "pending",
+                    "label": "PENDIENTE sin ERROR"
+                  }
+                ]
+              },
+              {
+                "id": "cause",
+                "label": "Estado de la causa",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "unknown",
+                    "label": "No confirmada; falta correlacion"
+                  },
+                  {
+                    "id": "confirmed",
+                    "label": "Confirmada"
+                  }
+                ]
+              },
+              {
+                "id": "next",
+                "label": "Siguiente paso",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "correlate",
+                    "label": "Correlacionar dependencia y pedir evidencia"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Cerrar sin verificar"
+                  }
+                ]
+              },
+              {
+                "id": "summary",
+                "label": "Resumen con evidencia",
+                "type": "textarea",
+                "max_length": 500
+              }
+            ],
+            "accepted_answer": {
+              "observed": "error",
+              "cause": "unknown",
+              "next": "correlate"
+            },
+            "required_terms": [
+              "ERROR",
+              "dependencia"
+            ],
+            "correct_feedback": "Informe aceptado: registra ERROR, declara causa no confirmada y propone correlacion.",
+            "feedback_by_field": {
+              "observed": "Registra ERROR observado.",
+              "cause": "La causa no esta confirmada.",
+              "next": "Correlaciona la dependencia.",
+              "summary": "Incluye ERROR y dependencia con al menos 30 caracteres."
+            }
+          },
+          "verification": "Se verifica el informe estructurado y los terminos de evidencia; no se consultan servicios reales.",
+          "common_errors": [
+            {
+              "error": "Escribir hipotesis como causa confirmada.",
+              "cause": "Omite la diferencia hecho/hipotesis.",
+              "recovery": "Etiqueta hechos, hipotesis y faltantes."
+            },
+            {
+              "error": "Escalar sin datos concretos.",
+              "cause": "Obliga a repetir la investigacion.",
+              "recovery": "Adjunta tiempos, IDs y senales."
+            },
+            {
+              "error": "Cerrar sin criterio de recuperacion.",
+              "cause": "No se verifico el retorno.",
+              "recovery": "Confirma senal de recuperacion."
+            }
+          ],
+          "assessment": {
+            "id": "support-doc-assessment",
+            "type": "conceptual",
+            "questions": [
+              {
+                "id": "sd1",
+                "prompt": "Que separa un buen diagnostico?",
+                "options": [
+                  {
+                    "id": "evidence",
+                    "label": "Hechos de hipotesis y faltantes"
+                  },
+                  {
+                    "id": "blame",
+                    "label": "Culpa"
+                  },
+                  {
+                    "id": "silence",
+                    "label": "Silencio"
+                  }
+                ],
+                "correct_option": "evidence",
+                "feedback_by_option": {
+                  "evidence": "Correcto: separa.",
+                  "blame": "No.",
+                  "silence": "No."
+                }
+              },
+              {
+                "id": "sd2",
+                "prompt": "Que incluye un informe util?",
+                "options": [
+                  {
+                    "id": "context",
+                    "label": "Sintoma, hora, alcance, evidencia y siguiente paso"
+                  },
+                  {
+                    "id": "guess",
+                    "label": "Una suposicion"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Un cierre"
+                  }
+                ],
+                "correct_option": "context",
+                "feedback_by_option": {
+                  "context": "Correcto: contexto.",
+                  "guess": "No.",
+                  "close": "No."
+                }
+              },
+              {
+                "id": "sd3",
+                "prompt": "Por que escalar con evidencia?",
+                "options": [
+                  {
+                    "id": "avoid",
+                    "label": "Evita repetir la investigacion"
+                  },
+                  {
+                    "id": "blame",
+                    "label": "Asigna culpa"
+                  },
+                  {
+                    "id": "hide",
+                    "label": "Oculta"
+                  }
+                ],
+                "correct_option": "avoid",
+                "feedback_by_option": {
+                  "avoid": "Correcto: evita repetir.",
+                  "blame": "No.",
+                  "hide": "No."
+                }
+              },
+              {
+                "id": "sd4",
+                "prompt": "Que hacer con la causa desconocida?",
+                "options": [
+                  {
+                    "id": "state",
+                    "label": "Declararla y escalar"
+                  },
+                  {
+                    "id": "invent",
+                    "label": "Inventar"
+                  },
+                  {
+                    "id": "close",
+                    "label": "Cerrar"
+                  }
+                ],
+                "correct_option": "state",
+                "feedback_by_option": {
+                  "state": "Correcto: declara.",
+                  "invent": "No.",
+                  "close": "No."
+                }
+              },
+              {
+                "id": "sd5",
+                "prompt": "Que prueba una hipotesis?",
+                "options": [
+                  {
+                    "id": "evidence",
+                    "label": "Evidencia correlacionada"
+                  },
+                  {
+                    "id": "guess",
+                    "label": "Una suposicion"
+                  },
+                  {
+                    "id": "time",
+                    "label": "La hora"
+                  }
+                ],
+                "correct_option": "evidence",
+                "feedback_by_option": {
+                  "evidence": "Correcto: evidencia.",
+                  "guess": "No.",
+                  "time": "No."
+                }
+              }
+            ],
+            "review_topics": {
+              "sd1": "Diagnostico por evidencias",
+              "sd2": "Contenido del informe",
+              "sd3": "Escalamiento",
+              "sd4": "Causa desconocida",
+              "sd5": "Confirmacion"
             }
           }
         }

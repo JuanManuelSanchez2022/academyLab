@@ -1,0 +1,16 @@
+id_operacion,timestamp,level,message
+OP-4001,2026-01-15T10:00:00Z,INFO,Operation started
+OP-4001,2026-01-15T10:00:05Z,OK,Operation completed
+OP-4002,2026-01-15T10:05:00Z,INFO,Operation started
+OP-4002,2026-01-15T10:05:10Z,ERROR,Timeout connecting to upstream
+OP-4002,2026-01-15T10:06:00Z,OK,Recovery confirmed
+OP-4003,2026-01-15T10:10:00Z,INFO,Operation started
+OP-4003,2026-01-15T10:10:05Z,ERROR,Database connection failed
+OP-4004,2026-01-15T10:15:00Z,INFO,Operation started
+OP-4004,2026-01-15T10:15:20Z,ERROR,Upstream returned 502
+OP-4004,2026-01-15T10:16:00Z,OK,Service restored
+OP-4005,2026-01-15T10:20:00Z,INFO,Operation started
+OP-4005,2026-01-15T10:20:02Z,OK,Operation completed
+OP-4006,2026-01-15T10:25:00Z,INFO,Operation started
+OP-4006,2026-01-15T10:25:05Z,ERROR,Validation failed
+OP-4006,2026-01-15T10:26:00Z,OK,Retry succeeded

@@ -1,0 +1,77 @@
+{
+  "id": "sql",
+  "title": "SQL",
+  "availability": "available",
+  "competency_id": "sql-intermediate-investigation",
+  "environment_required": false,
+  "modules": [
+    {
+      "id": "sql-intermediate-investigation",
+      "title": "Investigación de anomalías con consultas relacionales",
+      "objective": "Usar JOIN, subconsultas y análisis temporal para investigar excepciones operativas correlacionando operaciones con eventos.",
+      "concepts": ["JOIN (INNER, LEFT)", "Subconsultas correlacionadas", "CTE (Common Table Expressions)", "Análisis temporal y ventanas", "Agregaciones condicionales", "Correlación SQL + logs"],
+      "explanation": [
+        "Este módulo extiende SQL Básico (SELECT, WHERE, GROUP BY, agregaciones) para investigar anomalías en datos operativos.",
+        "La tabla operations (id_operacion, cliente, importe, estado) se une a una tabla events (id_operacion, timestamp, level, message) mediante JOIN para correlacionar estado con trazas.",
+        "INNER JOIN muestra solo operaciones con eventos; LEFT JOIN conserva operaciones sin eventos (útil para detectar gaps).",
+        "Subconsultas correlacionadas permiten calcular métricas por operación (ej. tiempo entre eventos, conteo de ERROR previos).",
+        "CTE organiza consultas complejas en pasos legibles: filtrar → unir → agregar → analizar.",
+        "El análisis temporal usa ventanas: operaciones por hora, tendencia de ERROR, gap entre eventos.",
+        "Reutiliza: sql-operational-queries (tabla operations, processor basic_status_counts), python-intermediate-data (procesamiento complementario)."
+      ],
+      "worked_example": {
+        "title": "Detectar operaciones con ERROR sin evento de recuperación posterior",
+        "steps": [
+          "CTE ops_error: SELECT id_operacion, timestamp AS error_time FROM operations WHERE estado = 'ERROR'.",
+          "CTE eventos_ok: SELECT id_operacion, MIN(timestamp) AS first_ok_after_error FROM events e JOIN ops_error o ON e.id_operacion = o.id_operacion WHERE e.level = 'OK' AND e.timestamp > o.error_time GROUP BY id_operacion.",
+          "LEFT JOIN ops_error con eventos_ok ON id_operacion.",
+          "WHERE first_ok_after_error IS NULL → operaciones ERROR sin recuperación confirmada posterior al error.",
+          "Agregar COUNT y ventana temporal para medir impacto."
+        ],
+        "code": "WITH ops_error AS (\n  SELECT id_operacion, timestamp AS error_time\n  FROM operations\n  WHERE estado = 'ERROR'\n),\neventos_ok AS (\n  SELECT e.id_operacion,\n         MIN(e.timestamp) AS first_ok_after_error\n  FROM events e\n  JOIN ops_error o ON e.id_operacion = o.id_operacion\n  WHERE e.level = 'OK'\n    AND e.timestamp > o.error_time\n  GROUP BY e.id_operacion\n)\nSELECT o.id_operacion\nFROM ops_error o\nLEFT JOIN eventos_ok e ON o.id_operacion = e.id_operacion\nWHERE e.first_ok_after_error IS NULL;",
+        "result": "Lista de operaciones en ERROR sin evento OK posterior al error; base para escalar o investigar."
+      },
+      "guided_practice": {
+        "id": "sql-intermediate-guided-join",
+        "type": "sql_query",
+        "title": "Correlacionar operaciones con eventos usando JOIN",
+        "instructions": "Escribe una consulta que devuelva id_operacion, estado y la cuenta de eventos ERROR por operación. Usa LEFT JOIN para incluir operaciones sin eventos.",
+        "prompt": "Tablas: operations(id_operacion, cliente, importe, estado, timestamp) y events(id_operacion, timestamp, level, message). Resultado: id_operacion, estado, error_count.",
+        "validator": "sql_join_error_count",
+        "example_query": "SELECT o.id_operacion, o.estado, COUNT(e.id_operacion) AS error_count\nFROM operations o\nLEFT JOIN events e ON o.id_operacion = e.id_operacion AND e.level = 'ERROR'\nGROUP BY o.id_operacion, o.estado\nORDER BY o.id_operacion;"
+      },
+      "independent_practice": {
+        "id": "sql-intermediate-independent-temporal",
+        "type": "sql_query",
+        "title": "Análisis temporal: operaciones por hora y tendencia de ERROR",
+        "instructions": "Escribe una consulta que agrupe operaciones por hora (timestamp de operations) y muestre total, ERROR count y ratio ERROR/total. Usa CTE y funciones de fecha. Incluye horas sin operaciones usando una serie temporal generada.",
+        "prompt": "Tablas: operations(id_operacion, cliente, importe, estado, timestamp). Agrupa por hora (strftime('%Y-%m-%d %H:00', timestamp)). Incluye horas con 0 operaciones generando una serie de horas entre el mínimo y máximo timestamp. Ordena por hora.",
+        "validator": "sql_temporal_error_trend",
+        "example_query": "WITH hours AS (\n  SELECT strftime('%Y-%m-%d %H:00', timestamp) AS hour\n  FROM operations\n  GROUP BY hour\n  UNION\n  SELECT strftime('%Y-%m-%d %H:00', datetime((SELECT MIN(timestamp) FROM operations), '+' || (h.n - 1) || ' hours'))\n  FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10 UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20 UNION SELECT 21 UNION SELECT 22 UNION SELECT 23 UNION SELECT 24) h\n),\nhourly_ops AS (\n  SELECT strftime('%Y-%m-%d %H:00', timestamp) AS hour,\n         COUNT(*) AS total,\n         SUM(CASE WHEN estado = 'ERROR' THEN 1 ELSE 0 END) AS errors\n  FROM operations\n  GROUP BY hour\n)\nSELECT h.hour,\n       COALESCE(o.total, 0) AS total,\n       COALESCE(o.errors, 0) AS errors,\n       CASE WHEN COALESCE(o.total, 0) > 0 THEN ROUND(1.0 * COALESCE(o.errors, 0) / o.total, 3) ELSE 0 END AS error_ratio\nFROM hours h\nLEFT JOIN hourly_ops o ON h.hour = o.hour\nORDER BY h.hour;"
+      },
+      "verification": "Cada consulta se ejecuta en SQLite en memoria (modo solo lectura) con fixtures sintéticos. Se validan columnas, tipos y resultados contra conjunto de prueba.",
+      "common_errors": [
+        {"error": "Usar INNER JOIN y perder operaciones sin eventos", "cause": "INNER JOIN filtra filas sin coincidencia en la tabla derecha.", "recovery": "Usa LEFT JOIN cuando necesites conservar todas las filas de la tabla principal."},
+        {"error": "Subconsulta correlacionada ineficiente sin índice", "cause": "En datos reales, subconsultas por fila pueden ser lentas.", "recovery": "Prefiere JOIN o CTE; en SQLite local el fixture es pequeño, pero el patrón importa."},
+        {"error": "Agrupar por timestamp sin truncar a hora/día", "cause": "Cada segundo distinto crea un grupo propio.", "recovery": "Usa strftime o date_trunc para definir la granularidad temporal."},
+        {"error": "Confundir ratio de ERROR con conteo absoluto", "cause": "100 ERROR en 10000 ops (1%) difiere de 10 ERROR en 20 ops (50%).", "recovery": "Siempre calcula ratio sobre total del mismo grupo."},
+        {"error": "No verificar que la recuperación ocurra después del error", "cause": "Un evento OK anterior al ERROR no indica recuperación.", "recovery": "Compara timestamps: la recuperación debe ser posterior al error."},
+        {"error": "No incluir horas sin operaciones", "cause": "GROUP BY solo produce horas con datos; las horas vacías se pierden.", "recovery": "Genera una serie temporal completa y haz LEFT JOIN contra los datos agrupados."}
+      ],
+      "assessment": {
+        "id": "sql-intermediate-investigation-assessment",
+        "type": "conceptual",
+        "questions": [
+          {"id": "si1", "prompt": "¿Qué JOIN conserva filas de la tabla izquierda aunque no tengan coincidencia a la derecha?", "options": [{"id": "left", "label": "LEFT JOIN"}, {"id": "inner", "label": "INNER JOIN"}, {"id": "right", "label": "RIGHT JOIN"}], "correct_option": "left", "feedback_by_option": {"left": "Correcto: LEFT JOIN preserva la tabla izquierda.", "inner": "INNER JOIN solo filas con coincidencia.", "right": "RIGHT JOIN preserva la derecha."}},
+          {"id": "si2", "prompt": "¿Para qué sirve una CTE (WITH ...)?", "options": [{"id": "organize", "label": "Organizar consultas complejas en pasos legibles y reutilizables"}, {"id": "index", "label": "Crear índices temporales"}, {"id": "transaction", "label": "Iniciar una transacción"}], "correct_option": "organize", "feedback_by_option": {"organize": "Correcto: CTE mejora legibilidad y modularidad.", "index": "CTE no crea índices.", "transaction": "CTE no maneja transacciones."}},
+          {"id": "si3", "prompt": "Una subconsulta correlacionada se ejecuta:", "options": [{"id": "per-row", "label": "Una vez por fila de la consulta externa"}, {"id": "once", "label": "Una sola vez al inicio"}, {"id": "never", "label": "Nunca; es solo sintaxis"}], "correct_option": "per-row", "feedback_by_option": {"per-row": "Correcto: se evalúa por cada fila externa.", "once": "Eso sería subconsulta no correlacionada.", "never": "Se ejecuta y afecta rendimiento."}},
+          {"id": "si4", "prompt": "Para calcular ratio de ERROR por hora, ¿qué necesitas?", "options": [{"id": "both", "label": "Total de operaciones y conteo de ERROR en la misma hora"}, {"id": "only-errors", "label": "Solo el conteo de ERROR"}, {"id": "only-total", "label": "Solo el total de operaciones"}], "correct_option": "both", "feedback_by_option": {"both": "Correcto: ratio = errors / total por grupo.", "only-errors": "Sin total no hay denominador.", "only-total": "Sin errors no hay numerador."}},
+          {"id": "si5", "prompt": "¿Qué ventaja tiene correlacionar SQL con logs externos?", "options": [{"id": "context", "label": "Estado en BD + traza temporal en logs = imagen completa"}, {"id": "speed", "label": "Las consultas corren más rápido"}, {"id": "auto", "label": "La BD corrige los logs automáticamente"}], "correct_option": "context", "feedback_by_option": {"context": "Correcto: SQL da estado; logs dan secuencia temporal.", "speed": "No afecta velocidad de consulta.", "auto": "La BD no modifica logs externos."}},
+          {"id": "si6", "prompt": "Una operación tiene eventos: OK 10:00, ERROR 10:05, OK 10:10. ¿Está recuperada?", "options": [{"id": "yes", "label": "Sí, hay un OK posterior al ERROR"}, {"id": "no", "label": "No, el primer OK fue antes del ERROR"}, {"id": "depends", "label": "Depende de la política de negocio"}], "correct_option": "yes", "feedback_by_option": {"yes": "Correcto: hay un evento OK (10:10) posterior al ERROR (10:05).", "no": "Incorrecto: el OK de 10:10 es posterior al error.", "depends": "La lógica temporal es objetiva: recuperación = OK después de ERROR."}},
+          {"id": "si7", "prompt": "Para incluir horas sin operaciones en un análisis temporal:", "options": [{"id": "series", "label": "Generar una serie de horas y LEFT JOIN contra datos agrupados"}, {"id": "groupby", "label": "Solo GROUP BY timestamp"}, {"id": "where", "label": "Filtrar con WHERE hour IS NOT NULL"}], "correct_option": "series", "feedback_by_option": {"series": "Correcto: la serie temporal completa asegura horas vacías.", "groupby": "GROUP BY solo produce horas con datos.", "where": "WHERE no crea filas que no existen."}}
+        ],
+        "review_topics": {"si1": "Tipos de JOIN", "si2": "CTE y modularidad", "si3": "Subconsultas correlacionadas", "si4": "Ratios y agregaciones condicionales", "si5": "Correlación SQL + logs", "si6": "Validación temporal de recuperación", "si7": "Series temporales completas"}
+      }
+    }
+  ]
+}

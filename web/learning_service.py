@@ -410,15 +410,37 @@ def _validate_incident_report(exercise, answer):
             and value == accepted[field_id]
         )
 
+    summary_key = "executive_summary" if "executive_summary" in answer else "summary"
     try:
-        summary = _safe_text(answer.get("summary"), "resumen", 500)
+        summary = _safe_text(answer.get(summary_key), "resumen", 500)
         summary_ok = len(summary) >= 30 and all(
             term.casefold() in summary.casefold()
             for term in exercise.get("required_terms", [])
         )
     except ValueError:
         summary_ok = False
-    field_results["summary"] = summary_ok
+    field_results[summary_key] = summary_ok
+
+    textarea_fields = ["evidence_matrix", "secondary_hypothesis", "evidence_gaps", "action_plan"]
+    textarea_field_ids = {f["id"] for f in exercise.get("fields", []) if f.get("type") == "textarea"}
+    for tf in textarea_fields:
+        if tf in textarea_field_ids:
+            text = _safe_text(answer.get(tf), tf, 1000) if answer.get(tf) else ""
+            if tf == "secondary_hypothesis" and not text.strip():
+                field_results[tf] = True
+            elif not text.strip():
+                field_results[tf] = False
+            elif tf == "evidence_matrix":
+                field_results[tf] = _validate_evidence_matrix(text, exercise)
+            elif tf == "secondary_hypothesis":
+                field_results[tf] = _validate_secondary_hypothesis(text, exercise)
+            elif tf == "evidence_gaps":
+                field_results[tf] = _validate_evidence_gaps(text, exercise)
+            elif tf == "action_plan":
+                field_results[tf] = _validate_action_plan(text, exercise)
+            else:
+                field_results[tf] = True
+
     correct = bool(field_results) and all(field_results.values())
     if correct:
         feedback = exercise.get(
@@ -439,6 +461,30 @@ def _validate_incident_report(exercise, answer):
     return correct, feedback, {"criteria": field_results}
 
 
+def _validate_evidence_matrix(text, exercise):
+    required_concepts = ["request_id", "correlacion", "matriz", "patron", "dominio"]
+    text_lower = text.casefold()
+    return any(c in text_lower for c in required_concepts)
+
+
+def _validate_secondary_hypothesis(text, exercise):
+    if not text.strip():
+        return True
+    text_lower = text.casefold()
+    return len(text) >= 20 and ("hipotesis" in text_lower or "alternativa" in text_lower or "posible" in text_lower)
+
+
+def _validate_evidence_gaps(text, exercise):
+    text_lower = text.casefold()
+    return len(text) >= 20 and ("falta" in text_lower or "missing" in text_lower or "gap" in text_lower or "no tiene" in text_lower or "pendiente" in text_lower)
+
+
+def _validate_action_plan(text, exercise):
+    text_lower = text.casefold()
+    action_keywords = ["contactar", "escalar", "verificar", "revisar", "monitorear", "solicitar", "obtener", "analizar", "investigar"]
+    return len(text) >= 30 and any(k in text_lower for k in action_keywords)
+
+
 def _read_operations(path):
     rows = []
     with path.open("r", encoding="utf-8", newline="") as stream:
@@ -454,9 +500,25 @@ def _read_operations(path):
     return rows
 
 
+def _read_events(path):
+    from pathlib import Path
+    path = Path(path)
+    rows = []
+    with path.open("r", encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"id_operacion", "timestamp", "level", "message"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError("El conjunto de eventos no contiene las columnas requeridas.")
+        for line_number, row in enumerate(reader, start=2):
+            if not row or not required.issubset(row):
+                raise ValueError(f"Fila {line_number} inválida en el conjunto de eventos.")
+            rows.append((row["id_operacion"], row["timestamp"], row["level"], row["message"]))
+    return rows
+
+
 def _execute_select(query, data_path, expected_validator):
     query = _safe_text(query, "consulta SQL", MAX_QUERY_LENGTH)
-    if not query or not re.match(r"(?is)^select\b", query):
+    if not query or not re.match(r"(?is)^(with|select)\b", query):
         raise ValueError("Solo se permite una consulta SELECT de solo lectura.")
     if ";" in query.rstrip().rstrip(";"):
         raise ValueError("Envía una sola sentencia SQL.")
@@ -464,20 +526,34 @@ def _execute_select(query, data_path, expected_validator):
     connection = sqlite3.connect(":memory:")
     try:
         connection.execute(
-            "CREATE TABLE operations (id_operacion TEXT, cliente TEXT, importe REAL, estado TEXT)"
+            "CREATE TABLE operations (id_operacion TEXT, cliente TEXT, importe REAL, estado TEXT, timestamp TEXT)"
         )
         connection.executemany(
-            "INSERT INTO operations VALUES (?, ?, ?, ?)",
-            _read_operations(data_path),
+            "INSERT INTO operations VALUES (?, ?, ?, ?, ?)",
+            _read_operations_with_timestamp(data_path),
         )
 
-        allowed_functions = {"avg", "count", "max", "min", "round", "sum"}
+        intermediate_validators = {"sql_join_error_count", "sql_temporal_error_trend"}
+        if expected_validator in intermediate_validators:
+            events_path = COURSE_DATA / "basic_events.csv"
+            connection.execute(
+                "CREATE TABLE events (id_operacion TEXT, timestamp TEXT, level TEXT, message TEXT)"
+            )
+            connection.executemany(
+                "INSERT INTO events VALUES (?, ?, ?, ?)",
+                _read_events(events_path),
+            )
+
+        allowed_functions = {"avg", "count", "max", "min", "round", "sum", "strftime", "datetime", "date", "time", "julianday", "coalesce"}
 
         def authorize(action, arg1, arg2, database_name, source):
             if action == sqlite3.SQLITE_SELECT:
                 return sqlite3.SQLITE_OK
             if action == sqlite3.SQLITE_READ:
-                return sqlite3.SQLITE_OK if arg1 == "operations" and database_name == "main" else sqlite3.SQLITE_DENY
+                allowed_tables = {"operations"}
+                if expected_validator in intermediate_validators:
+                    allowed_tables.add("events")
+                return sqlite3.SQLITE_OK if arg1 in allowed_tables and database_name == "main" else sqlite3.SQLITE_DENY
             if action == sqlite3.SQLITE_FUNCTION:
                 function_name = (arg2 or arg1 or "").lower()
                 return sqlite3.SQLITE_OK if function_name in allowed_functions else sqlite3.SQLITE_DENY
@@ -501,6 +577,24 @@ def _execute_select(query, data_path, expected_validator):
         connection.close()
 
 
+def _read_operations_with_timestamp(path):
+    from pathlib import Path
+    path = Path(path)
+    rows = []
+    with path.open("r", encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"id_operacion", "cliente", "importe", "estado"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError("El conjunto de práctica no contiene las columnas requeridas.")
+        for line_number, row in enumerate(reader, start=2):
+            if not row or not required.issubset(row) or row["estado"] not in {"OK", "ERROR", "PENDIENTE"}:
+                raise ValueError(f"Fila {line_number} inválida en el conjunto local.")
+            amount = Decimal(row["importe"])
+            timestamp = f"2026-01-15T{10 + (line_number - 2) // 2}:{(line_number - 2) % 2 * 30:02d}:00Z"
+            rows.append((row["id_operacion"], row["cliente"], float(amount), row["estado"], timestamp))
+    return rows
+
+
 def _validate_sql_result(validator, columns, rows):
     expected = {
         "sql_errors": (
@@ -515,10 +609,50 @@ def _validate_sql_result(validator, columns, rows):
             ["estado", "cantidad", "importe_total"],
             [["ERROR", 2, 425.0], ["OK", 2, 120.0], ["PENDIENTE", 1, 90.0]],
         ),
+        "sql_join_error_count": (
+            ["id_operacion", "estado", "error_count"],
+            [
+                ["OP-4001", "OK", 0],
+                ["OP-4002", "ERROR", 1],
+                ["OP-4003", "PENDIENTE", 1],
+                ["OP-4004", "ERROR", 1],
+                ["OP-4005", "OK", 0],
+                ["OP-4006", "PENDIENTE", 1],
+            ],
+        ),
+        "sql_temporal_error_trend": (
+            ["hour", "total", "errors", "error_ratio"],
+            [
+                ["2026-01-15 10:00", 2, 1, 0.5],
+                ["2026-01-15 11:00", 2, 1, 0.5],
+                ["2026-01-15 12:00", 2, 0, 0.0],
+                ["2026-01-15 13:00", 0, 0, 0],
+                ["2026-01-15 14:00", 0, 0, 0],
+                ["2026-01-15 15:00", 0, 0, 0],
+                ["2026-01-15 16:00", 0, 0, 0],
+                ["2026-01-15 17:00", 0, 0, 0],
+                ["2026-01-15 18:00", 0, 0, 0],
+                ["2026-01-15 19:00", 0, 0, 0],
+                ["2026-01-15 20:00", 0, 0, 0],
+                ["2026-01-15 21:00", 0, 0, 0],
+                ["2026-01-15 22:00", 0, 0, 0],
+                ["2026-01-15 23:00", 0, 0, 0],
+                ["2026-01-16 00:00", 0, 0, 0],
+                ["2026-01-16 01:00", 0, 0, 0],
+                ["2026-01-16 02:00", 0, 0, 0],
+                ["2026-01-16 03:00", 0, 0, 0],
+                ["2026-01-16 04:00", 0, 0, 0],
+                ["2026-01-16 05:00", 0, 0, 0],
+                ["2026-01-16 06:00", 0, 0, 0],
+                ["2026-01-16 07:00", 0, 0, 0],
+                ["2026-01-16 08:00", 0, 0, 0],
+                ["2026-01-16 09:00", 0, 0, 0],
+            ],
+        ),
     }
     expected_columns, expected_rows = expected[validator]
     normalized_rows = [
-        [round(value, 2) if isinstance(value, float) else value for value in row]
+        [round(value, 3) if isinstance(value, float) else value for value in row]
         for row in rows
     ]
     return columns == expected_columns and normalized_rows == expected_rows

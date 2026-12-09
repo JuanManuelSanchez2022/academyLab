@@ -1,0 +1,91 @@
+{
+  "id": "linux",
+  "title": "Linux",
+  "availability": "pending_environment",
+  "competency_id": "linux-intermediate-troubleshooting",
+  "environment_required": true,
+  "modules": [
+    {
+      "id": "linux-intermediate-troubleshooting",
+      "title": "Diagnóstico de problemas habituales",
+      "objective": "Correlacionar logs, procesos, permisos, recursos y conectividad para diagnosticar incidencias en Linux sin acceso root, validando hipótesis con evidencia.",
+      "concepts": ["Metodología USE/RED", "Correlación temporal de señales", "Investigación sin privilegios", "Validación de hipótesis", "Escalamiento a administrador"],
+      "explanation": [
+        "Este módulo integra los conocimientos de Linux Básico (navegación, archivos, logs, streams, permisos, procesos, recursos, red) para diagnosticar problemas reales.",
+        "La metodología USE (Utilization, Saturation, Errors) guía la observación de recursos: CPU, memoria, disco, red. RED (Rate, Errors, Duration) se aplica a servicios.",
+        "Sin acceso root, el diagnóstico se limita a lo observable: logs de usuario, procesos propios, variables de entorno, conectividad local. Cada señal se registra como evidencia, no como causa.",
+        "Una hipótesis se valida cuando múltiples fuentes independientes la corroboran. Si la evidencia es insuficiente, se documenta lo observado y se escala con datos concretos.",
+        "Reutiliza: linux-log-investigation (grep/find), linux-processes (ps/kill), linux-system-diagnostics (df/du/free), linux-network-diagnostics (ping/curl/ss), linux-support-workflow (rutina inicial)."
+      ],
+      "worked_example": {
+        "title": "Diagnosticar servicio degradado sin root",
+        "steps": [
+          "Ejecutar rutina inicial: date -u, id, df -h $HOME, printenv HOME.",
+          "Buscar ERROR en logs de la aplicación con grep -n.",
+          "Verificar procesos con ps y top -b -n1; identificar uso anómalo de CPU/memoria.",
+          "Comprobar espacio en disco con df y du en workspace.",
+          "Validar conectividad local: ping 127.0.0.1, curl API local, ss -tunl.",
+          "Correlacionar: ¿el ERROR coincide con pico de CPU? ¿con disco lleno? ¿con puerto no escuchando?",
+          "Documentar hallazgos, hipótesis y siguiente paso (ej. escalar a admin con PIDs y logs)."
+        ],
+        "result": "Se produce un informe con evidencia multi-fuente, hipótesis priorizadas y escalamiento fundamentado."
+      },
+      "guided_practice": {
+        "id": "linux-intermediate-guided-correlation",
+        "type": "choice",
+        "title": "Correlacionar señales para priorizar hipótesis",
+        "instructions": "El escenario es sintético. Selecciona la hipótesis mejor sustentada por la evidencia descrita con timestamps.",
+        "prompt": "Un servicio reporta latencia alta. Evidencia con timestamps:\n- Log: 2026-01-15T10:00:05Z ERROR 'timeout', 2026-01-15T10:00:35Z ERROR 'timeout', 2026-01-15T10:01:05Z ERROR 'timeout' (cada 30s).\n- top -b -n1 a 2026-01-15T10:00:10Z: 95% CPU en proceso 'worker'.\n- df a 2026-01-15T10:00:15Z: 90% uso en /home.\n- ss -tunl a 2026-01-15T10:00:20Z: puerto 8080 en LISTEN.\n¿Cuál hipótesis priorizar?",
+        "options": [
+          {"id": "cpu-saturation", "label": "Saturación de CPU en el proceso worker: evidencia directa (top 95% a 10:00:10Z) y correlación temporal con errores (10:00:05, 10:00:35, 10:01:05)"},
+          {"id": "disk-full", "label": "Disco lleno: 90% uso en /home podría causar lentitud en escrituras"},
+          {"id": "port-blocked", "label": "Puerto bloqueado: el servicio no puede aceptar conexiones"}
+        ],
+        "correct_option": "cpu-saturation",
+        "feedback_by_option": {
+          "cpu-saturation": "Correcto: top muestra saturación real del proceso (95% a 10:00:10Z) dentro de la ventana de errores (10:00:05-10:01:05); correlación temporal fuerte.",
+          "disk-full": "90% es alto pero no necesariamente causa de latencia; falta evidencia de I/O wait o errores de escritura en la misma ventana temporal.",
+          "port-blocked": "El puerto está en LISTEN; el servicio acepta conexiones. No hay evidencia de bloqueo."
+        }
+      },
+      "independent_practice": {
+        "id": "linux-intermediate-independent-diagnosis",
+        "type": "incident_report",
+        "title": "Diagnosticar incidente multi-fuente",
+        "instructions": "Completa el informe estructurado correlacionando las evidencias dadas con timestamps. No afirmes causa sin validación.",
+        "prompt": "Evidencias con timestamps:\n(1) Log: 2026-01-15T10:00:00Z ERROR 'connection refused', 2026-01-15T10:01:00Z ERROR 'connection refused'.\n(2) ss -tunl a 2026-01-15T10:00:30Z: puerto 5432 NO está en LISTEN.\n(3) ps a 2026-01-15T10:00:35Z: proceso 'postgres' no aparece.\n(4) df a 2026-01-15T10:00:40Z: 45% uso.\n(5) free a 2026-01-15T10:00:45Z: memoria disponible 2GB.\nDocumenta diagnóstico.",
+        "fields": [
+          {"id": "primary_signal", "label": "Señal principal", "type": "select", "options": [{"id": "log-error", "label": "ERROR 'connection refused' en log"}, {"id": "port-missing", "label": "Puerto 5432 no escucha"}, {"id": "process-missing", "label": "Proceso postgres ausente"}]},
+          {"id": "hypothesis", "label": "Hipótesis principal", "type": "select", "options": [{"id": "service-down", "label": "Servicio PostgreSQL detenido"}, {"id": "network-firewall", "label": "Firewall bloquea puerto"}, {"id": "disk-full", "label": "Disco lleno impide inicio"}]},
+          {"id": "evidence_support", "label": "Evidencia que respalda", "type": "textarea", "max_length": 300},
+          {"id": "evidence_missing", "label": "Evidencia faltante para confirmar", "type": "textarea", "max_length": 300},
+          {"id": "next_step", "label": "Siguiente paso", "type": "select", "options": [{"id": "start-service", "label": "Intentar iniciar servicio y validar (si autorizado)"}, {"id": "escalate-admin", "label": "Escalar a admin Linux con PIDs, logs y puertos"}, {"id": "check-firewall", "label": "Revisar reglas de firewall"}]},
+          {"id": "summary", "label": "Resumen técnico", "type": "textarea", "max_length": 500}
+        ],
+        "accepted_answer": {"primary_signal": "process-missing", "hypothesis": "service-down", "next_step": "escalate-admin"},
+        "required_terms": ["postgres", "5432", "LISTEN", "ps"],
+        "incorrect_feedback": "Revisa: la señal raíz es la ausencia del proceso (ps a 10:00:35Z); el puerto no escucha por consecuencia (ss a 10:00:30Z). Hipótesis: servicio detenido. Escala con evidencia."
+      },
+      "verification": "El informe se valida contra campos estructurados y términos requeridos. No se ejecuta diagnóstico real en producción.",
+      "common_errors": [
+        {"error": "Tratar síntoma como causa raíz", "cause": "El puerto no escuchando es consecuencia del proceso detenido, no la causa.", "recovery": "Identifica la cadena causal: proceso → puerto → error de conexión."},
+        {"error": "Afirmar causa sin validar múltiples fuentes", "cause": "Una sola señal (ej. log) no basta.", "recovery": "Corrobora con ps, ss, df, free antes de concluir."},
+        {"error": "Escalar sin datos concretos", "cause": "Faltan PIDs, líneas de log, puertos, ventanas temporales.", "recovery": "Adjunta evidencia específica al escalar."},
+        {"error": "Asumir correlación temporal sin timestamps", "cause": "Evidencia sin timestamps no permite verificar coincidencia temporal.", "recovery": "Siempre registra timestamps (ISO 8601 UTC) al capturar evidencia."}
+      ],
+      "assessment": {
+        "id": "linux-intermediate-troubleshooting-assessment",
+        "type": "conceptual",
+        "questions": [
+          {"id": "lit1", "prompt": "¿Qué guía la metodología USE?", "options": [{"id": "use", "label": "Observar Utilization, Saturation, Errors de recursos"}, {"id": "red", "label": "Medir Rate, Errors, Duration de servicios"}, {"id": "logs", "label": "Leer todos los logs del sistema"}], "correct_option": "use", "feedback_by_option": {"use": "Correcto: USE se aplica a recursos (CPU, memoria, disco, red).", "red": "RED es para servicios.", "logs": "Los logs son una fuente, no la metodología."}},
+          {"id": "lit2", "prompt": "Sin acceso root, ¿qué se puede diagnosticar?", "options": [{"id": "user-space", "label": "Logs de usuario, procesos propios, variables, conectividad local"}, {"id": "all", "label": "Todo el sistema incluyendo kernel y servicios de otros usuarios"}, {"id": "nothing", "label": "Nada; se requiere root para cualquier diagnóstico"}], "correct_option": "user-space", "feedback_by_option": {"user-space": "Correcto: el espacio de usuario provee evidencia suficiente para muchas incidencias.", "all": "Root da más visibilidad, pero no es requisito para empezar.", "nothing": "Mucha evidencia está disponible sin root."}},
+          {"id": "lit3", "prompt": "¿Cuándo se valida una hipótesis?", "options": [{"id": "multi-source", "label": "Múltiples fuentes independientes la corroboran"}, {"id": "single-log", "label": "Una línea de log la menciona"}, {"id": "intuition", "label": "El analista tiene intuición fuerte"}], "correct_option": "multi-source", "feedback_by_option": {"multi-source": "Correcto: correlación de evidencia valida.", "single-log": "Una línea es una señal, no validación.", "intuition": "La intuición orienta, no valida."}},
+          {"id": "lit4", "prompt": "¿Qué informa RED?", "options": [{"id": "red", "label": "Rate, Errors, Duration de un servicio"}, {"id": "use", "label": "Utilization, Saturation, Errors de recursos"}, {"id": "latency", "label": "Solo latencia promedio"}], "correct_option": "red", "feedback_by_option": {"red": "Correcto: RED = Rate, Errors, Duration.", "use": "USE es para recursos.", "latency": "Duration incluye latencia pero RED es más amplio."}},
+          {"id": "lit5", "prompt": "Al escalar a administrador Linux, ¿qué incluir?", "options": [{"id": "concrete", "label": "PIDs, líneas de log con hora, puertos, df/free, hipótesis y pasos probados"}, {"id": "vague", "label": "Descripción general del problema"}, {"id": "guess", "label": "Tu mejor suposición de la causa"}], "correct_option": "concrete", "feedback_by_option": {"concrete": "Correcto: evidencia concreta evita repetir investigación.", "vague": "Obliga al admin a repetir el diagnóstico.", "guess": "Una suposición no es escalamiento."}},
+          {"id": "lit6", "prompt": "Evidencia: log ERROR a 10:00:05Z, top 95% CPU a 10:00:10Z. ¿Esto prueba causalidad?", "options": [{"id": "correlation", "label": "No, solo correlación temporal; causalidad requiere más evidencia"}, {"id": "causation", "label": "Sí, la proximidad temporal prueba que CPU causó el error"}, {"id": "nothing", "label": "No se puede inferir nada"}], "correct_option": "correlation", "feedback_by_option": {"correlation": "Correcto: correlación temporal ≠ causalidad. Se necesita validación multi-fuente.", "causation": "Incorrecto: proximidad temporal no prueba causalidad.", "nothing": "Incorrecto: la correlación temporal es evidencia útil para hipótesis."}}
+        ],
+        "review_topics": {"lit1": "Metodología USE", "lit2": "Diagnóstico sin root", "lit3": "Validación de hipótesis", "lit4": "Metodología RED", "lit5": "Escalamiento con evidencia", "lit6": "Correlación temporal vs causalidad"}
+      }
+    }
+  ]
+}

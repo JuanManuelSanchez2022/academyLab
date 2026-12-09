@@ -207,6 +207,9 @@
             "Búsqueda y filtrado de logs",
             "Troubleshooting habitual"
           ],
+          "module_ids": [
+            "linux-intermediate-troubleshooting"
+          ],
           "prerequisites": [
             "linux-basic-operations"
           ],
@@ -249,7 +252,12 @@
             "Conceptos de conectividad"
           ],
           "module_ids": [
-            "networking-support-basics"
+            "networking-support-basics",
+            "networking-fundamentals",
+            "networking-ip-addressing",
+            "networking-dns-resolution",
+            "networking-tcp-udp-ports",
+            "networking-diagnostics-evidence"
           ],
           "prerequisites": [],
           "competency_ids": [
@@ -263,6 +271,9 @@
             "Herramientas de diagnóstico",
             "Resolución de problemas de conectividad",
             "Análisis de fallas habituales"
+          ],
+          "module_ids": [
+            "networking-intermediate-diagnostics"
           ],
           "prerequisites": [
             "networking-basic-concepts",
@@ -320,6 +331,9 @@
             "Subconsultas",
             "Análisis de excepciones",
             "Consultas sobre datos operativos"
+          ],
+          "module_ids": [
+            "sql-intermediate-investigation"
           ],
           "prerequisites": [
             "sql-basic-queries"
@@ -384,6 +398,9 @@
             "Lambda",
             "Integración y análisis de datos"
           ],
+          "module_ids": [
+            "aws-intermediate-observability"
+          ],
           "prerequisites": [
             "aws-basic-concepts",
             "sql-basic-queries"
@@ -427,7 +444,12 @@
             "Lectura de archivos"
           ],
           "module_ids": [
-            "python-support-basics"
+            "python-support-basics",
+            "python-variables-types",
+            "python-conditionals-loops",
+            "python-lists-dicts",
+            "python-functions",
+            "python-csv-errors"
           ],
           "prerequisites": [],
           "competency_ids": [
@@ -442,6 +464,9 @@
             "CSV y JSON",
             "Automatización",
             "Validaciones y manejo de errores"
+          ],
+          "module_ids": [
+            "python-intermediate-data"
           ],
           "prerequisites": [
             "python-basic-programming"
@@ -484,7 +509,12 @@
             "Identificación de errores"
           ],
           "module_ids": [
-            "support-incident-basics"
+            "support-incident-basics",
+            "support-production-function",
+            "support-classification-severity",
+            "support-log-reading",
+            "support-error-anomalies",
+            "support-evidence-documentation"
           ],
           "prerequisites": [],
           "competency_ids": [
@@ -498,10 +528,12 @@
             "Análisis de incidentes",
             "Clasificación y priorización",
             "Hipótesis y evidencia",
-            "Escalamiento y documentación"
+            "Escalamiento y documentación",
+            "Investigación transversal multi-dominio"
           ],
           "module_ids": [
-            "support-incident-analysis"
+            "support-incident-analysis",
+            "support-cross-domain-investigation"
           ],
           "prerequisites": [
             "support-basic-triage",
@@ -738,6 +770,111 @@
       "id": "linux-terminal-pilot",
       "course_id": "linux",
       "level_id": "basic"
+    },
+    {
+      "id": "networking-fundamentals",
+      "course_id": "networking",
+      "level_id": "basic"
+    },
+    {
+      "id": "networking-ip-addressing",
+      "course_id": "networking",
+      "level_id": "basic"
+    },
+    {
+      "id": "networking-dns-resolution",
+      "course_id": "networking",
+      "level_id": "basic"
+    },
+    {
+      "id": "networking-tcp-udp-ports",
+      "course_id": "networking",
+      "level_id": "basic"
+    },
+    {
+      "id": "networking-diagnostics-evidence",
+      "course_id": "networking",
+      "level_id": "basic"
+    },
+    {
+      "id": "python-variables-types",
+      "course_id": "python",
+      "level_id": "basic"
+    },
+    {
+      "id": "python-conditionals-loops",
+      "course_id": "python",
+      "level_id": "basic"
+    },
+    {
+      "id": "python-lists-dicts",
+      "course_id": "python",
+      "level_id": "basic"
+    },
+    {
+      "id": "python-functions",
+      "course_id": "python",
+      "level_id": "basic"
+    },
+    {
+      "id": "python-csv-errors",
+      "course_id": "python",
+      "level_id": "basic"
+    },
+    {
+      "id": "support-production-function",
+      "course_id": "production-support",
+      "level_id": "basic"
+    },
+    {
+      "id": "support-classification-severity",
+      "course_id": "production-support",
+      "level_id": "basic"
+    },
+    {
+      "id": "support-log-reading",
+      "course_id": "production-support",
+      "level_id": "basic"
+    },
+    {
+      "id": "support-error-anomalies",
+      "course_id": "production-support",
+      "level_id": "basic"
+    },
+    {
+      "id": "support-incident-analysis",
+      "course_id": "production-support",
+      "level_id": "intermediate"
+    },
+    {
+      "id": "support-cross-domain-investigation",
+      "course_id": "production-support",
+      "level_id": "intermediate"
+    },
+    {
+      "id": "linux-intermediate-troubleshooting",
+      "course_id": "linux",
+      "level_id": "intermediate"
+    },
+    {
+      "id": "sql-intermediate-investigation",
+      "course_id": "sql",
+      "level_id": "intermediate"
+    },
+    {
+      "id": "aws-intermediate-observability",
+      "course_id": "aws",
+      "level_id": "intermediate"
+    },
+    {
+      "id": "networking-intermediate-diagnostics",
+      "course_id": "networking",
+      "level_id": "intermediate"
+    },
+    {
+      "id": "python-intermediate-data",
+      "course_id": "python",
+      "level_id": "intermediate"
     }
   ],
   "evaluations": [
@@ -985,6 +1122,111 @@
         "tp4": "Crear archivos con touch",
         "tp5": "Evidencia verificable frente a comandos escritos"
       }
+    },
+    {
+      "id": "networking-fundamentals-assessment",
+      "module_id": "networking-fundamentals",
+      "type": "conceptual"
+    },
+    {
+      "id": "networking-ip-assessment",
+      "module_id": "networking-ip-addressing",
+      "type": "conceptual"
+    },
+    {
+      "id": "networking-dns-assessment",
+      "module_id": "networking-dns-resolution",
+      "type": "conceptual"
+    },
+    {
+      "id": "networking-tcp-assessment",
+      "module_id": "networking-tcp-udp-ports",
+      "type": "conceptual"
+    },
+    {
+      "id": "networking-diag-assessment",
+      "module_id": "networking-diagnostics-evidence",
+      "type": "conceptual"
+    },
+    {
+      "id": "python-vars-assessment",
+      "module_id": "python-variables-types",
+      "type": "conceptual"
+    },
+    {
+      "id": "python-cond-assessment",
+      "module_id": "python-conditionals-loops",
+      "type": "conceptual"
+    },
+    {
+      "id": "python-listdict-assessment",
+      "module_id": "python-lists-dicts",
+      "type": "conceptual"
+    },
+    {
+      "id": "python-func-assessment",
+      "module_id": "python-functions",
+      "type": "conceptual"
+    },
+    {
+      "id": "python-csv-assessment",
+      "module_id": "python-csv-errors",
+      "type": "conceptual"
+    },
+    {
+      "id": "support-func-assessment",
+      "module_id": "support-production-function",
+      "type": "conceptual"
+    },
+    {
+      "id": "support-class-assessment",
+      "module_id": "support-classification-severity",
+      "type": "conceptual"
+    },
+    {
+      "id": "support-log-assessment",
+      "module_id": "support-log-reading",
+      "type": "conceptual"
+    },
+    {
+      "id": "support-anom-assessment",
+      "module_id": "support-error-anomalies",
+      "type": "conceptual"
+    },
+    {
+      "id": "support-doc-assessment",
+      "module_id": "support-evidence-documentation",
+      "type": "conceptual"
+    },
+    {
+      "id": "linux-intermediate-troubleshooting-assessment",
+      "module_id": "linux-intermediate-troubleshooting",
+      "type": "conceptual"
+    },
+    {
+      "id": "sql-intermediate-investigation-assessment",
+      "module_id": "sql-intermediate-investigation",
+      "type": "conceptual"
+    },
+    {
+      "id": "aws-intermediate-observability-assessment",
+      "module_id": "aws-intermediate-observability",
+      "type": "conceptual"
+    },
+    {
+      "id": "networking-intermediate-diagnostics-assessment",
+      "module_id": "networking-intermediate-diagnostics",
+      "type": "conceptual"
+    },
+    {
+      "id": "python-intermediate-data-assessment",
+      "module_id": "python-intermediate-data",
+      "type": "conceptual"
+    },
+    {
+      "id": "support-cross-domain-investigation-assessment",
+      "module_id": "support-cross-domain-investigation",
+      "type": "conceptual"
     }
   ],
   "evidence": [

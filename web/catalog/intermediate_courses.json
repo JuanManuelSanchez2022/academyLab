@@ -3,10 +3,440 @@
   "level_id": "intermediate",
   "courses": [
     {
+      "id": "linux",
+      "title": "Linux",
+      "availability": "pending_environment",
+      "competency_id": "linux-intermediate-troubleshooting",
+      "environment_required": true,
+      "modules": [
+        {
+          "id": "linux-intermediate-troubleshooting",
+          "title": "Diagnóstico de problemas habituales",
+          "objective": "Correlacionar logs, procesos, permisos, recursos y conectividad para diagnosticar incidencias en Linux sin acceso root, validando hipótesis con evidencia.",
+          "concepts": ["Metodología USE/RED", "Correlación temporal de señales", "Investigación sin privilegios", "Validación de hipótesis", "Escalamiento a administrador"],
+          "explanation": [
+            "Este módulo integra los conocimientos de Linux Básico (navegación, archivos, logs, streams, permisos, procesos, recursos, red) para diagnosticar problemas reales.",
+            "La metodología USE (Utilization, Saturation, Errors) guía la observación de recursos: CPU, memoria, disco, red. RED (Rate, Errors, Duration) se aplica a servicios.",
+            "Sin acceso root, el diagnóstico se limita a lo observable: logs de usuario, procesos propios, variables de entorno, conectividad local. Cada señal se registra como evidencia, no como causa.",
+            "Una hipótesis se valida cuando múltiples fuentes independientes la corroboran. Si la evidencia es insuficiente, se documenta lo observado y se escala con datos concretos.",
+            "Reutiliza: linux-log-investigation (grep/find), linux-processes (ps/kill), linux-system-diagnostics (df/du/free), linux-network-diagnostics (ping/curl/ss), linux-support-workflow (rutina inicial)."
+          ],
+          "worked_example": {
+            "title": "Diagnosticar servicio degradado sin root",
+            "steps": [
+              "Ejecutar rutina inicial: date -u, id, df -h $HOME, printenv HOME.",
+              "Buscar ERROR en logs de la aplicación con grep -n.",
+              "Verificar procesos con ps y top -b -n1; identificar uso anómalo de CPU/memoria.",
+              "Comprobar espacio en disco con df y du en workspace.",
+              "Validar conectividad local: ping 127.0.0.1, curl API local, ss -tunl.",
+              "Correlacionar: ¿el ERROR coincide con pico de CPU? ¿con disco lleno? ¿con puerto no escuchando?",
+              "Documentar hallazgos, hipótesis y siguiente paso (ej. escalar a admin con PIDs y logs)."
+            ],
+            "result": "Se produce un informe con evidencia multi-fuente, hipótesis priorizadas y escalamiento fundamentado."
+          },
+          "guided_practice": {
+            "id": "linux-intermediate-guided-correlation",
+            "type": "choice",
+            "title": "Correlacionar señales para priorizar hipótesis",
+            "instructions": "El escenario es sintético. Selecciona la hipótesis mejor sustentada por la evidencia descrita con timestamps.",
+            "prompt": "Un servicio reporta latencia alta. Evidencia con timestamps:\n- Log: 2026-01-15T10:00:05Z ERROR 'timeout', 2026-01-15T10:00:35Z ERROR 'timeout', 2026-01-15T10:01:05Z ERROR 'timeout' (cada 30s).\n- top -b -n1 a 2026-01-15T10:00:10Z: 95% CPU en proceso 'worker'.\n- df a 2026-01-15T10:00:15Z: 90% uso en /home.\n- ss -tunl a 2026-01-15T10:00:20Z: puerto 8080 en LISTEN.\n¿Cuál hipótesis priorizar?",
+            "options": [
+              {"id": "cpu-saturation", "label": "Saturación de CPU en el proceso worker: evidencia directa (top 95% a 10:00:10Z) y correlación temporal con errores (10:00:05, 10:00:35, 10:01:05)"},
+              {"id": "disk-full", "label": "Disco lleno: 90% uso en /home podría causar lentitud en escrituras"},
+              {"id": "port-blocked", "label": "Puerto bloqueado: el servicio no puede aceptar conexiones"}
+            ],
+            "correct_option": "cpu-saturation",
+            "feedback_by_option": {
+              "cpu-saturation": "Correcto: top muestra saturación real del proceso (95% a 10:00:10Z) dentro de la ventana de errores (10:00:05-10:01:05); correlación temporal fuerte.",
+              "disk-full": "90% es alto pero no necesariamente causa de latencia; falta evidencia de I/O wait o errores de escritura en la misma ventana temporal.",
+              "port-blocked": "El puerto está en LISTEN; el servicio acepta conexiones. No hay evidencia de bloqueo."
+            }
+          },
+          "independent_practice": {
+            "id": "linux-intermediate-independent-diagnosis",
+            "type": "incident_report",
+            "title": "Diagnosticar incidente multi-fuente",
+            "instructions": "Completa el informe estructurado correlacionando las evidencias dadas con timestamps. No afirmes causa sin validación.",
+            "prompt": "Evidencias con timestamps:\n(1) Log: 2026-01-15T10:00:00Z ERROR 'connection refused', 2026-01-15T10:01:00Z ERROR 'connection refused'.\n(2) ss -tunl a 2026-01-15T10:00:30Z: puerto 5432 NO está en LISTEN.\n(3) ps a 2026-01-15T10:00:35Z: proceso 'postgres' no aparece.\n(4) df a 2026-01-15T10:00:40Z: 45% uso.\n(5) free a 2026-01-15T10:00:45Z: memoria disponible 2GB.\nDocumenta diagnóstico.",
+            "fields": [
+              {"id": "primary_signal", "label": "Señal principal", "type": "select", "options": [{"id": "log-error", "label": "ERROR 'connection refused' en log"}, {"id": "port-missing", "label": "Puerto 5432 no escucha"}, {"id": "process-missing", "label": "Proceso postgres ausente"}]},
+              {"id": "hypothesis", "label": "Hipótesis principal", "type": "select", "options": [{"id": "service-down", "label": "Servicio PostgreSQL detenido"}, {"id": "network-firewall", "label": "Firewall bloquea puerto"}, {"id": "disk-full", "label": "Disco lleno impide inicio"}]},
+              {"id": "evidence_support", "label": "Evidencia que respalda", "type": "textarea", "max_length": 300},
+              {"id": "evidence_missing", "label": "Evidencia faltante para confirmar", "type": "textarea", "max_length": 300},
+              {"id": "next_step", "label": "Siguiente paso", "type": "select", "options": [{"id": "start-service", "label": "Intentar iniciar servicio y validar (si autorizado)"}, {"id": "escalate-admin", "label": "Escalar a admin Linux con PIDs, logs y puertos"}, {"id": "check-firewall", "label": "Revisar reglas de firewall"}]},
+              {"id": "summary", "label": "Resumen técnico", "type": "textarea", "max_length": 500}
+            ],
+            "accepted_answer": {"primary_signal": "process-missing", "hypothesis": "service-down", "next_step": "escalate-admin"},
+            "required_terms": ["postgres", "5432", "LISTEN", "ps"],
+            "incorrect_feedback": "Revisa: la señal raíz es la ausencia del proceso (ps a 10:00:35Z); el puerto no escucha por consecuencia (ss a 10:00:30Z). Hipótesis: servicio detenido. Escala con evidencia."
+          },
+          "verification": "El informe se valida contra campos estructurados y términos requeridos. No se ejecuta diagnóstico real en producción.",
+          "common_errors": [
+            {"error": "Tratar síntoma como causa raíz", "cause": "El puerto no escuchando es consecuencia del proceso detenido, no la causa.", "recovery": "Identifica la cadena causal: proceso → puerto → error de conexión."},
+            {"error": "Afirmar causa sin validar múltiples fuentes", "cause": "Una sola señal (ej. log) no basta.", "recovery": "Corrobora con ps, ss, df, free antes de concluir."},
+            {"error": "Escalar sin datos concretos", "cause": "Faltan PIDs, líneas de log, puertos, ventanas temporales.", "recovery": "Adjunta evidencia específica al escalar."},
+            {"error": "Asumir correlación temporal sin timestamps", "cause": "Evidencia sin timestamps no permite verificar coincidencia temporal.", "recovery": "Siempre registra timestamps (ISO 8601 UTC) al capturar evidencia."}
+          ],
+          "assessment": {
+            "id": "linux-intermediate-troubleshooting-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "lit1", "prompt": "¿Qué guía la metodología USE?", "options": [{"id": "use", "label": "Observar Utilization, Saturation, Errors de recursos"}, {"id": "red", "label": "Medir Rate, Errors, Duration de servicios"}, {"id": "logs", "label": "Leer todos los logs del sistema"}], "correct_option": "use", "feedback_by_option": {"use": "Correcto: USE se aplica a recursos (CPU, memoria, disco, red).", "red": "RED es para servicios.", "logs": "Los logs son una fuente, no la metodología."}},
+              {"id": "lit2", "prompt": "Sin acceso root, ¿qué se puede diagnosticar?", "options": [{"id": "user-space", "label": "Logs de usuario, procesos propios, variables, conectividad local"}, {"id": "all", "label": "Todo el sistema incluyendo kernel y servicios de otros usuarios"}, {"id": "nothing", "label": "Nada; se requiere root para cualquier diagnóstico"}], "correct_option": "user-space", "feedback_by_option": {"user-space": "Correcto: el espacio de usuario provee evidencia suficiente para muchas incidencias.", "all": "Root da más visibilidad, pero no es requisito para empezar.", "nothing": "Mucha evidencia está disponible sin root."}},
+              {"id": "lit3", "prompt": "¿Cuándo se valida una hipótesis?", "options": [{"id": "multi-source", "label": "Múltiples fuentes independientes la corroboran"}, {"id": "single-log", "label": "Una línea de log la menciona"}, {"id": "intuition", "label": "El analista tiene intuición fuerte"}], "correct_option": "multi-source", "feedback_by_option": {"multi-source": "Correcto: correlación de evidencia valida.", "single-log": "Una línea es una señal, no validación.", "intuition": "La intuición orienta, no valida."}},
+              {"id": "lit4", "prompt": "¿Qué informa RED?", "options": [{"id": "red", "label": "Rate, Errors, Duration de un servicio"}, {"id": "use", "label": "Utilization, Saturation, Errors de recursos"}, {"id": "latency", "label": "Solo latencia promedio"}], "correct_option": "red", "feedback_by_option": {"red": "Correcto: RED = Rate, Errors, Duration.", "use": "USE es para recursos.", "latency": "Duration incluye latencia pero RED es más amplio."}},
+              {"id": "lit5", "prompt": "Al escalar a administrador Linux, ¿qué incluir?", "options": [{"id": "concrete", "label": "PIDs, líneas de log con hora, puertos, df/free, hipótesis y pasos probados"}, {"id": "vague", "label": "Descripción general del problema"}, {"id": "guess", "label": "Tu mejor suposición de la causa"}], "correct_option": "concrete", "feedback_by_option": {"concrete": "Correcto: evidencia concreta evita repetir investigación.", "vague": "Obliga al admin a repetir el diagnóstico.", "guess": "Una suposición no es escalamiento."}},
+              {"id": "lit6", "prompt": "Evidencia: log ERROR a 10:00:05Z, top 95% CPU a 10:00:10Z. ¿Esto prueba causalidad?", "options": [{"id": "correlation", "label": "No, solo correlación temporal; causalidad requiere más evidencia"}, {"id": "causation", "label": "Sí, la proximidad temporal prueba que CPU causó el error"}, {"id": "nothing", "label": "No se puede inferir nada"}], "correct_option": "correlation", "feedback_by_option": {"correlation": "Correcto: correlación temporal ≠ causalidad. Se necesita validación multi-fuente.", "causation": "Incorrecto: proximidad temporal no prueba causalidad.", "nothing": "Incorrecto: la correlación temporal es evidencia útil para hipótesis."}}
+            ],
+            "review_topics": {"lit1": "Metodología USE", "lit2": "Diagnóstico sin root", "lit3": "Validación de hipótesis", "lit4": "Metodología RED", "lit5": "Escalamiento con evidencia", "lit6": "Correlación temporal vs causalidad"}
+          }
+        }
+      ]
+    },
+    {
+      "id": "sql",
+      "title": "SQL",
+      "availability": "available",
+      "competency_id": "sql-intermediate-investigation",
+      "environment_required": false,
+      "modules": [
+        {
+          "id": "sql-intermediate-investigation",
+          "title": "Investigación de anomalías con consultas relacionales",
+          "objective": "Usar JOIN, subconsultas y análisis temporal para investigar excepciones operativas correlacionando operaciones con eventos.",
+          "concepts": ["JOIN (INNER, LEFT)", "Subconsultas correlacionadas", "CTE (Common Table Expressions)", "Análisis temporal y ventanas", "Agregaciones condicionales", "Correlación SQL + logs"],
+          "explanation": [
+            "Este módulo extiende SQL Básico (SELECT, WHERE, GROUP BY, agregaciones) para investigar anomalías en datos operativos.",
+            "La tabla operations (id_operacion, cliente, importe, estado, timestamp) se une a una tabla events (id_operacion, timestamp, level, message) mediante JOIN para correlacionar estado con trazas.",
+            "INNER JOIN muestra solo operaciones con eventos; LEFT JOIN conserva operaciones sin eventos (útil para detectar gaps).",
+            "Subconsultas correlacionadas permiten calcular métricas por operación (ej. tiempo entre eventos, conteo de ERROR previos).",
+            "CTE organiza consultas complejas en pasos legibles: filtrar → unir → agregar → analizar.",
+            "El análisis temporal usa ventanas: operaciones por hora, tendencia de ERROR, gap entre eventos.",
+            "Reutiliza: sql-operational-queries (tabla operations, processor basic_status_counts), python-intermediate-data (procesamiento complementario)."
+          ],
+          "worked_example": {
+            "title": "Detectar operaciones con ERROR sin evento de recuperación posterior",
+            "steps": [
+              "CTE ops_error: SELECT id_operacion, timestamp AS error_time FROM operations WHERE estado = 'ERROR'.",
+              "CTE eventos_ok: SELECT id_operacion, MIN(timestamp) AS first_ok_after_error FROM events e JOIN ops_error o ON e.id_operacion = o.id_operacion WHERE e.level = 'OK' AND e.timestamp > o.error_time GROUP BY id_operacion.",
+              "LEFT JOIN ops_error con eventos_ok ON id_operacion.",
+              "WHERE first_ok_after_error IS NULL → operaciones ERROR sin recuperación confirmada posterior al error.",
+              "Agregar COUNT y ventana temporal para medir impacto."
+            ],
+            "code": "WITH ops_error AS (\n  SELECT id_operacion, timestamp AS error_time\n  FROM operations\n  WHERE estado = 'ERROR'\n),\neventos_ok AS (\n  SELECT e.id_operacion,\n         MIN(e.timestamp) AS first_ok_after_error\n  FROM events e\n  JOIN ops_error o ON e.id_operacion = o.id_operacion\n  WHERE e.level = 'OK'\n    AND e.timestamp > o.error_time\n  GROUP BY e.id_operacion\n)\nSELECT o.id_operacion\nFROM ops_error o\nLEFT JOIN eventos_ok e ON o.id_operacion = e.id_operacion\nWHERE e.first_ok_after_error IS NULL;",
+            "result": "Lista de operaciones en ERROR sin evento OK posterior al error; base para escalar o investigar."
+          },
+          "guided_practice": {
+            "id": "sql-intermediate-guided-join",
+            "type": "sql_query",
+            "title": "Correlacionar operaciones con eventos usando JOIN",
+            "instructions": "Escribe una consulta que devuelva id_operacion, estado y la cuenta de eventos ERROR por operación. Usa LEFT JOIN para incluir operaciones sin eventos.",
+            "prompt": "Tablas: operations(id_operacion, cliente, importe, estado, timestamp) y events(id_operacion, timestamp, level, message). Resultado: id_operacion, estado, error_count.",
+            "validator": "sql_join_error_count",
+            "example_query": "SELECT o.id_operacion, o.estado, COUNT(e.id_operacion) AS error_count\nFROM operations o\nLEFT JOIN events e ON o.id_operacion = e.id_operacion AND e.level = 'ERROR'\nGROUP BY o.id_operacion, o.estado\nORDER BY o.id_operacion;"
+          },
+          "independent_practice": {
+            "id": "sql-intermediate-independent-temporal",
+            "type": "sql_query",
+            "title": "Análisis temporal: operaciones por hora y tendencia de ERROR",
+            "instructions": "Escribe una consulta que agrupe operaciones por hora (timestamp de operations) y muestre total, ERROR count y ratio ERROR/total. Usa CTE y funciones de fecha. Incluye horas sin operaciones usando una serie temporal generada.",
+            "prompt": "Tablas: operations(id_operacion, cliente, importe, estado, timestamp). Agrupa por hora (strftime('%Y-%m-%d %H:00', timestamp)). Incluye horas con 0 operaciones generando una serie de horas entre el mínimo y máximo timestamp. Ordena por hora.",
+            "validator": "sql_temporal_error_trend",
+            "example_query": "WITH hours AS (\n  SELECT strftime('%Y-%m-%d %H:00', timestamp) AS hour\n  FROM operations\n  GROUP BY hour\n  UNION\n  SELECT strftime('%Y-%m-%d %H:00', datetime((SELECT MIN(timestamp) FROM operations), '+' || (h.n - 1) || ' hours'))\n  FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9 UNION SELECT 10 UNION SELECT 11 UNION SELECT 12 UNION SELECT 13 UNION SELECT 14 UNION SELECT 15 UNION SELECT 16 UNION SELECT 17 UNION SELECT 18 UNION SELECT 19 UNION SELECT 20 UNION SELECT 21 UNION SELECT 22 UNION SELECT 23 UNION SELECT 24) h\n),\nhourly_ops AS (\n  SELECT strftime('%Y-%m-%d %H:00', timestamp) AS hour,\n         COUNT(*) AS total,\n         SUM(CASE WHEN estado = 'ERROR' THEN 1 ELSE 0 END) AS errors\n  FROM operations\n  GROUP BY hour\n)\nSELECT h.hour,\n       COALESCE(o.total, 0) AS total,\n       COALESCE(o.errors, 0) AS errors,\n       CASE WHEN COALESCE(o.total, 0) > 0 THEN ROUND(1.0 * COALESCE(o.errors, 0) / o.total, 3) ELSE 0 END AS error_ratio\nFROM hours h\nLEFT JOIN hourly_ops o ON h.hour = o.hour\nORDER BY h.hour;"
+          },
+          "verification": "Cada consulta se ejecuta en SQLite en memoria (modo solo lectura) con fixtures sintéticos. Se validan columnas, tipos y resultados contra conjunto de prueba.",
+          "common_errors": [
+            {"error": "Usar INNER JOIN y perder operaciones sin eventos", "cause": "INNER JOIN filtra filas sin coincidencia en la tabla derecha.", "recovery": "Usa LEFT JOIN cuando necesites conservar todas las filas de la tabla principal."},
+            {"error": "Subconsulta correlacionada ineficiente sin índice", "cause": "En datos reales, subconsultas por fila pueden ser lentas.", "recovery": "Prefiere JOIN o CTE; en SQLite local el fixture es pequeño, pero el patrón importa."},
+            {"error": "Agrupar por timestamp sin truncar a hora/día", "cause": "Cada segundo distinto crea un grupo propio.", "recovery": "Usa strftime o date_trunc para definir la granularidad temporal."},
+            {"error": "Confundir ratio de ERROR con conteo absoluto", "cause": "100 ERROR en 10000 ops (1%) difiere de 10 ERROR en 20 ops (50%).", "recovery": "Siempre calcula ratio sobre total del mismo grupo."},
+            {"error": "No verificar que la recuperación ocurra después del error", "cause": "Un evento OK anterior al ERROR no indica recuperación.", "recovery": "Compara timestamps: la recuperación debe ser posterior al error."},
+            {"error": "No incluir horas sin operaciones", "cause": "GROUP BY solo produce horas con datos; las horas vacías se pierden.", "recovery": "Genera una serie temporal completa y haz LEFT JOIN contra los datos agrupados."}
+          ],
+          "assessment": {
+            "id": "sql-intermediate-investigation-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "si1", "prompt": "¿Qué JOIN conserva filas de la tabla izquierda aunque no tengan coincidencia a la derecha?", "options": [{"id": "left", "label": "LEFT JOIN"}, {"id": "inner", "label": "INNER JOIN"}, {"id": "right", "label": "RIGHT JOIN"}], "correct_option": "left", "feedback_by_option": {"left": "Correcto: LEFT JOIN preserva la tabla izquierda.", "inner": "INNER JOIN solo filas con coincidencia.", "right": "RIGHT JOIN preserva la derecha."}},
+              {"id": "si2", "prompt": "¿Para qué sirve una CTE (WITH ...)?", "options": [{"id": "organize", "label": "Organizar consultas complejas en pasos legibles y reutilizables"}, {"id": "index", "label": "Crear índices temporales"}, {"id": "transaction", "label": "Iniciar una transacción"}], "correct_option": "organize", "feedback_by_option": {"organize": "Correcto: CTE mejora legibilidad y modularidad.", "index": "CTE no crea índices.", "transaction": "CTE no maneja transacciones."}},
+              {"id": "si3", "prompt": "Una subconsulta correlacionada se ejecuta:", "options": [{"id": "per-row", "label": "Una vez por fila de la consulta externa"}, {"id": "once", "label": "Una sola vez al inicio"}, {"id": "never", "label": "Nunca; es solo sintaxis"}], "correct_option": "per-row", "feedback_by_option": {"per-row": "Correcto: se evalúa por cada fila externa.", "once": "Eso sería subconsulta no correlacionada.", "never": "Se ejecuta y afecta rendimiento."}},
+              {"id": "si4", "prompt": "Para calcular ratio de ERROR por hora, ¿qué necesitas?", "options": [{"id": "both", "label": "Total de operaciones y conteo de ERROR en la misma hora"}, {"id": "only-errors", "label": "Solo el conteo de ERROR"}, {"id": "only-total", "label": "Solo el total de operaciones"}], "correct_option": "both", "feedback_by_option": {"both": "Correcto: ratio = errors / total por grupo.", "only-errors": "Sin total no hay denominador.", "only-total": "Sin errors no hay numerador."}},
+              {"id": "si5", "prompt": "¿Qué ventaja tiene correlacionar SQL con logs externos?", "options": [{"id": "context", "label": "Estado en BD + traza temporal en logs = imagen completa"}, {"id": "speed", "label": "Las consultas corren más rápido"}, {"id": "auto", "label": "La BD corrige los logs automáticamente"}], "correct_option": "context", "feedback_by_option": {"context": "Correcto: SQL da estado; logs dan secuencia temporal.", "speed": "No afecta velocidad de consulta.", "auto": "La BD no modifica logs externos."}},
+              {"id": "si6", "prompt": "Una operación tiene eventos: OK 10:00, ERROR 10:05, OK 10:10. ¿Está recuperada?", "options": [{"id": "yes", "label": "Sí, hay un OK posterior al ERROR"}, {"id": "no", "label": "No, el primer OK fue antes del ERROR"}, {"id": "depends", "label": "Depende de la política de negocio"}], "correct_option": "yes", "feedback_by_option": {"yes": "Correcto: hay un evento OK (10:10) posterior al ERROR (10:05).", "no": "Incorrecto: el OK de 10:10 es posterior al error.", "depends": "La lógica temporal es objetiva: recuperación = OK después de ERROR."}},
+              {"id": "si7", "prompt": "Para incluir horas sin operaciones en un análisis temporal:", "options": [{"id": "series", "label": "Generar una serie de horas y LEFT JOIN contra datos agrupados"}, {"id": "groupby", "label": "Solo GROUP BY timestamp"}, {"id": "where", "label": "Filtrar con WHERE hour IS NOT NULL"}], "correct_option": "series", "feedback_by_option": {"series": "Correcto: la serie temporal completa asegura horas vacías.", "groupby": "GROUP BY solo produce horas con datos.", "where": "WHERE no crea filas que no existen."}}
+            ],
+            "review_topics": {"si1": "Tipos de JOIN", "si2": "CTE y modularidad", "si3": "Subconsultas correlacionadas", "si4": "Ratios y agregaciones condicionales", "si5": "Correlación SQL + logs", "si6": "Validación temporal de recuperación", "si7": "Series temporales completas"}
+          }
+        }
+      ]
+    },
+    {
+      "id": "aws",
+      "title": "AWS",
+      "availability": "available",
+      "competency_id": "aws-intermediate-observability",
+      "environment_required": false,
+      "modules": [
+        {
+          "id": "aws-intermediate-observability",
+          "title": "Observabilidad: CloudWatch logs, métricas y alarmas",
+          "objective": "Interpretar señales de observabilidad sintéticas (logs, métricas, alarmas compuestas) y correlacionarlas con evidencia local sin acceder a AWS real.",
+          "concepts": ["CloudWatch Logs: grupos, streams, filtros", "CloudWatch Metrics: namespaces, dimensiones, estadísticas", "Alarmas simples vs compuestas", "Log Insights (conceptual)", "Correlación multi-senal", "Costo de observabilidad"],
+          "explanation": [
+            "Este módulo profundiza AWS Básico (cloud computing, fundamentos, IAM, S3, observabilidad intro, soporte integración) enfocándose en diagnóstico operativo.",
+            "CloudWatch Logs agrupa logs en log groups y log streams. Los filtros de métrica extraen valores numéricos de logs (ej. contar ERROR por minuto).",
+            "CloudWatch Metrics publica series temporales con namespace, dimensiones (InstanceId, ServiceName) y estadísticas (Average, Sum, Maximum, SampleCount).",
+            "Una alarma simple evalúa una métrica contra umbral. Una alarma compuesta combina varias alarmas con lógica AND/OR (ej. CPU alta Y latencia alta).",
+            "Log Insights permite consultar logs con sintaxis tipo SQL (fields, filter, stats, sort). En este curso se usa conceptualmente con datos sintéticos.",
+            "La correlación multi-senal une: log (ERROR con request_id), métrica (latencia p99), alarma (estado ALARM), y evidencia local (SQL, red, Linux).",
+            "Reutiliza: aws-observability-introduction (logs/métricas/alarmas básicos), aws-support-integration (incidente S3+IAM+CloudWatch), aws-cloud-computing-foundations (modelos de responsabilidad)."
+          ],
+          "worked_example": {
+            "title": "Correlacionar alarma de latencia con log de errores",
+            "steps": [
+              "Alarma sintética: ALARM-102 — Latencia p99 > 5s en API-pagos durante 10 min.",
+              "Métrica: Latency p99 (namespace AWS/ApiGateway, dimensión ApiName=API-pagos) muestra pico a 8.2s.",
+              "Log Insights (sintético): fields @timestamp, @message | filter @message like /ERROR/ | stats count() by bin(5m) muestra 47 ERROR en misma ventana.",
+              "Correlación: request_id en log coincide con trace-id en X-Ray (referencia).",
+              "Hipótesis: proveedor externo de validación tarjetas responde lento (evidencia: log muestra timeout a tarjetas-api).",
+              "Escalamiento: equipo de integración con request_ids, ventana, métrica y log."
+            ],
+            "result": "Alarma + métrica + log + hipótesis fundamentada = escalamiento accionable."
+          },
+          "guided_practice": {
+            "id": "aws-intermediate-guided-alarm-composite",
+            "type": "choice",
+            "title": "Interpretar alarma compuesta y elegir siguiente paso",
+            "instructions": "Escenario sintético. No se accede a consola AWS. Elige basado en evidencia descrita.",
+            "prompt": "Alarma compuesta ALARM-205: (CPU > 80% Y Memory > 85%) O (Latency p99 > 10s). Estado: ALARM. CloudWatch Logs muestra ERROR 'OutOfMemory' en servicio 'processor'. Métrica MemoryUtilization: 92%. CPU: 85%. Latency p99: 3s. ¿Qué indica la evidencia?",
+            "options": [
+              {"id": "memory-pressure", "label": "Presión de memoria confirmada: Memory 92% + OutOfMemory en logs; CPU 85% cumple umbral, ambas condiciones de la primera rama son verdaderas"},
+              {"id": "cpu-bottleneck", "label": "Cuello de botella CPU: la alarma compuesta siempre indica CPU alto"},
+              {"id": "latency-spike", "label": "Pico de latencia: Latency p99 es el indicador principal"}
+            ],
+            "correct_option": "memory-pressure",
+            "feedback_by_option": {
+              "memory-pressure": "Correcto: la rama (CPU>80% Y Memory>85%) se cumple (CPU 85%, Memory 92%); logs confirman OutOfMemory. Latency 3s no dispara (>10s).",
+              "cpu-bottleneck": "Incorrecto: CPU 85% contribuye pero no es la única causa; la alarma compuesta evalúa ambas ramas con AND.",
+              "latency-spike": "Incorrecto: Latency p99=3s no supera umbral de 10s. No es el disparador."
+            }
+          },
+          "independent_practice": {
+            "id": "aws-intermediate-independent-correlation",
+            "type": "incident_report",
+            "title": "Correlacionar múltiples señales CloudWatch",
+            "instructions": "Completa el informe con la evidencia sintética dada. Distingue hechos, hipótesis y datos faltantes.",
+            "prompt": "Señales: (1) ALARM-301: 5xxErrors > 1% en ALB-pagos (5 min). (2) Logs ALB: 47 errores HTTP 502 en misma ventana. (3) Métrica TargetResponseTime p99: 12s (umbral 5s). (4) Logs target (ECS): 'connection timeout to upstream'. (5) No hay cambios de deploy recientes. Documenta.",
+            "fields": [
+              {"id": "primary_alarm", "label": "Alarma principal", "type": "select", "options": [{"id": "alarm-301", "label": "ALARM-301: 5xxErrors en ALB"}, {"id": "target-latency", "label": "TargetResponseTime alto"}, {"id": "target-errors", "label": "Errores 502 en ALB"}]},
+              {"id": "hypothesis", "label": "Hipótesis principal", "type": "select", "options": [{"id": "upstream-timeout", "label": "Target (ECS) no alcanza upstream (timeout)"}, {"id": "alb-misconfig", "label": "ALB mal configurado"}, {"id": "client-bad-request", "label": "Clientes envían peticiones inválidas"}]},
+              {"id": "evidence_support", "label": "Evidencia que respalda", "type": "textarea", "max_length": 300},
+              {"id": "evidence_missing", "label": "Evidencia faltante para confirmar", "type": "textarea", "max_length": 300},
+              {"id": "next_step", "label": "Siguiente paso", "type": "select", "options": [{"id": "check-upstream", "label": "Verificar salud y logs del upstream (servicio dependiente)"}, {"id": "restart-alb", "label": "Reiniciar ALB"}, {"id": "ignore", "label": "Monitorear sin intervenir"}]},
+              {"id": "summary", "label": "Resumen técnico", "type": "textarea", "max_length": 500}
+            ],
+            "accepted_answer": {"primary_alarm": "alarm-301", "hypothesis": "upstream-timeout", "next_step": "check-upstream"},
+            "required_terms": ["5xxErrors", "502", "timeout", "upstream", "TargetResponseTime"],
+            "incorrect_feedback": "Revisa: 502 + timeout a upstream + TargetResponseTime alto = problema en dependencia downstream. ALARM-301 es síntoma; causa hipotética: upstream."
+          },
+          "verification": "El informe se valida contra campos y términos. No se consulta AWS real; todas las señales son sintéticas.",
+          "common_errors": [
+            {"error": "Tratar alarma como causa confirmada", "cause": "ALARM indica umbral superado, no por qué.", "recovery": "Correlaciona métrica, log y dimensión antes de concluir."},
+            {"error": "Ignorar dimensiones de la métrica", "cause": "Una métrica agregada oculta qué instancia/servicio falla.", "recovery": "Siempre revisa dimensiones (ApiName, TargetGroup, InstanceId)."},
+            {"error": "Confundir 502 (bad gateway) con 503 (unavailable)", "cause": "502 tiene múltiples causas posibles: reset de conexión, respuesta inválida del target, fallo de handshake TLS, timeout de conexión. No es exclusivamente 'no pudo conectar'.", "recovery": "Distinguir entre causas posibles y diagnóstico confirmado. 502 = Bad Gateway = ALB recibió respuesta inválida del target; investigar logs del target y ALB."},
+            {"error": "Asumir que Log Insights resuelve todo", "cause": "Log Insights consulta logs; no reemplaza métricas ni alarmas.", "recovery": "Usa cada señal para lo que sirve: logs=detalle, métricas=tendencia, alarmas=umbral."}
+          ],
+          "assessment": {
+            "id": "aws-intermediate-observability-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "ao1", "prompt": "¿Qué extrae un filtro de métrica de CloudWatch Logs?", "options": [{"id": "numeric", "label": "Valores numéricos de patrones en logs (ej. contar ERROR/min)"}, {"id": "logs", "label": "Los logs completos en formato métrica"}, {"id": "alarms", "label": "Las alarmas asociadas al log group"}], "correct_option": "numeric", "feedback_by_option": {"numeric": "Correcto: filtros convierten texto a números para métricas.", "logs": "Los logs quedan en Logs; el filtro crea métrica.", "alarms": "Las alarmas se crean sobre métricas, no logs directos."}},
+              {"id": "ao2", "prompt": "Una alarma compuesta con lógica OR se dispara si:", "options": [{"id": "any", "label": "Cualquiera de las alarmas componentes está en ALARM"}, {"id": "all", "label": "Todas las alarmas componentes están en ALARM"}, {"id": "first", "label": "Solo la primera alarma está en ALARM"}], "correct_option": "any", "feedback_by_option": {"any": "Correcto: OR = cualquiera dispara.", "all": "Eso es AND.", "first": "El orden no importa en OR."}},
+              {"id": "ao3", "prompt": "¿Qué dimensiones son clave para diagnosticar una alarma de API Gateway?", "options": [{"id": "api-stage", "label": "ApiName, Stage, Resource, Method"}, {"id": "instance", "label": "InstanceId, AvailabilityZone"}, {"id": "bucket", "label": "BucketName, StorageType"}], "correct_option": "api-stage", "feedback_by_option": {"api-stage": "Correcto: dimensiones de API Gateway.", "instance": "Esas son de EC2.", "bucket": "Esas son de S3."}},
+              {"id": "ao4", "prompt": "HTTP 502 en ALB puede indicar:", "options": [{"id": "multiple", "label": "Múltiples causas: reset de conexión, respuesta inválida del target, fallo TLS handshake, timeout de conexión"}, {"id": "target-conn", "label": "Solo que ALB no pudo establecer conexión con el target"}, {"id": "target-down", "label": "Target completamente caído"}], "correct_option": "multiple", "feedback_by_option": {"multiple": "Correcto: 502 Bad Gateway tiene varias causas según documentación AWS.", "target-conn": "Incompleto: es una causa posible, no la única.", "target-down": "Target caído suele dar 503 si health check falla."}},
+              {"id": "ao5", "prompt": "¿Por qué correlacionar métrica + log + alarma?", "options": [{"id": "complete", "label": "Métrica da tendencia; log da detalle; alarma da umbral; juntos dan contexto completo"}, {"id": "redundant", "label": "Son redundantes; uno basta"}, {"id": "cost", "label": "Reduce costos de CloudWatch"}], "correct_option": "complete", "feedback_by_option": {"complete": "Correcto: cada señal responde pregunta distinta.", "redundant": "No son redundantes; son complementarias.", "cost": "Correlacionar no reduce costos directos."}}
+            ],
+            "review_topics": {"ao1": "Filtros de métrica en Logs", "ao2": "Alarmas compuestas", "ao3": "Dimensiones por servicio", "ao4": "Códigos HTTP 502 en ALB - causas múltiples", "ao5": "Correlación multi-senal"}
+          }
+        }
+      ]
+    },
+    {
+      "id": "networking",
+      "title": "Redes",
+      "availability": "available",
+      "competency_id": "networking-intermediate-diagnostics",
+      "environment_required": false,
+      "modules": [
+        {
+          "id": "networking-intermediate-diagnostics",
+          "title": "Diagnóstico de fallas de conectividad multi-capa",
+          "objective": "Aplicar diagnóstico sistemático por capas (DNS → Transporte → TLS → HTTP) correlacionando evidencia sintética para aislar el componente fallido.",
+          "concepts": ["Diagnóstico por capas (DNS, TCP/UDP, TLS, HTTP)", "Patrones de fallo comunes", "Timeouts y reintentos", "Balanceadores y proxies", "Correlación temporal multi-capa", "Validación sin acceso a infraestructura"],
+          "explanation": [
+            "Este módulo integra Networking Básico (conceptos, IP, DNS, TCP/UDP, diagnóstico por evidencia) para diagnosticar fallas reales.",
+            "El diagnóstico sistemático sigue el orden de la pila: 1) DNS resuelve nombre → 2) TCP/UDP conecta puerto → 3) TLS handshake → 4) HTTP respuesta. Una falla en capa N impide probar capa N+1.",
+            "Patrones comunes: DNS NXDOMAIN (nombre inexistente), DNS timeout (servidor no responde), TCP SYN timeout (firewall/red), TCP RST (puerto cerrado), TLS handshake fail (certificado), HTTP 5xx (servidor), HTTP 4xx (cliente).",
+            "Timeouts: conectar (SYN), leer (data), idle. Reintentos con backoff exponencial distinguen fallo transitorio de persistente.",
+            "Balanceadores (ALB, NLB) añaden capa: health checks, target groups, stickiness. Un 502 en ALB ≠ fallo en target; puede ser health check fallando.",
+            "La correlación temporal une: log DNS (timestamp), captura TCP (SYN/SYN-ACK), handshake TLS (ClientHello/ServerHello), request HTTP. Ventana común ±5s.",
+            "Reutiliza: networking-support-basics (cliente/servidor, HTTP), networking-fundamentals (IP, puerto, protocolo), networking-ip-addressing (subredes), networking-dns-resolution (NXDOMAIN, timeout), networking-tcp-udp-ports (handshake, puerto sin respuesta), networking-diagnostics-evidence (etapas, códigos HTTP)."
+          ],
+          "worked_example": {
+            "title": "Aislar fallo: DNS OK, TCP OK, TLS OK, HTTP 502",
+            "steps": [
+              "Cliente reporta 'sitio no carga'. Evidencia: curl -v muestra 'Connected to 10.0.1.5 (10.0.1.5) port 443' → TLS handshake OK → 'HTTP/2 502'.",
+              "Capa 1 DNS: dig api.ejemplo.com → NOERROR, A 10.0.1.5. ✓ DNS resuelve.",
+              "Capa 2 TCP: nc -zv 10.0.1.5 443 → succeeded. ✓ Puerto accesible.",
+              "Capa 3 TLS: openssl s_client -connect 10.0.1.5:443 → Verify return code: 0. ✓ Certificado válido.",
+              "Capa 4 HTTP: 502 Bad Gateway. El balanceador recibió respuesta inválida del upstream.",
+              "Posibles causas del 502 (requieren investigación):\n  - Upstream caído o no responde (timeout).\n  - Upstream responde con HTTP malformado (headers inválidos, body truncado).\n  - Fallo de handshake TLS entre ALB y target (certificado, cipher).\n  - Reset de conexión (RST) por parte del target.\n  - Target tarda más que el timeout configurado en ALB.",
+              "Hipótesis de trabajo: upstream (servicio real) caído o health check fallando. No es DNS, ni red, ni TLS cliente-ALB, ni certificado cliente.",
+              "Siguiente paso: revisar logs del upstream (errores de aplicación, timeouts), health checks del balanceador, y configuración de timeout ALB→target."
+            ],
+            "result": "Diagnóstico por capas aísla el problema en upstream; lista causas posibles del 502; evita investigar DNS/red/TLS innecesariamente."
+          },
+          "guided_practice": {
+            "id": "networking-intermediate-guided-layered",
+            "type": "choice",
+            "title": "Identificar capa de fallo dada evidencia sintética",
+            "instructions": "Escenario sintético. Selecciona la capa donde se ubica la falla principal.",
+            "prompt": "Evidencia: (1) dig api.app.com → NXDOMAIN. (2) ping 10.0.1.5 → 0% packet loss. (3) nc -zv 10.0.1.5 443 → Connection refused. (4) curl https://api.app.com → Could not resolve host. ¿En qué capa iniciar investigación?",
+            "options": [
+              {"id": "dns", "label": "DNS: NXDOMAIN indica nombre inexistente; sin IP no hay TCP/TLS/HTTP"},
+              {"id": "tcp", "label": "TCP: Connection refused en puerto 443"},
+              {"id": "http", "label": "HTTP: curl falla con 'Could not resolve host'"}
+            ],
+            "correct_option": "dns",
+            "feedback_by_option": {
+              "dns": "Correcto: NXDOMAIN es fallo de resolución. Sin IP válida, las capas superiores no inician. El 'Connection refused' en nc usa IP directa (10.0.1.5), no el nombre.",
+              "tcp": "Incorrecto: nc probó IP directa; el fallo real del cliente es DNS (nombre no resuelve).",
+              "http": "Incorrecto: curl falla porque DNS no resuelve; HTTP nunca se intentó."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-intermediate-independent-full-diagnosis",
+            "type": "incident_report",
+            "title": "Diagnóstico completo multi-capa",
+            "instructions": "Dada la evidencia, documenta capa afectada, hipótesis, evidencia y siguiente paso.",
+            "prompt": "Cliente reporta timeouts intermitentes en API. Evidencia: (1) DNS: dig ok, TTL 60s. (2) TCP: nc -zv ok 90%, timeout 10%. (3) TLS: handshake ok. (4) HTTP: 200 ok 85%, 504 Gateway Timeout 15%. (5) Logs ALB: 'target timeout' en 504s. (6) Target group: 2/3 targets healthy. Documenta.",
+            "fields": [
+              {"id": "affected_layer", "label": "Capa afectada principal", "type": "select", "options": [{"id": "dns", "label": "DNS"}, {"id": "tcp", "label": "Transporte (TCP)"}, {"id": "tls", "label": "TLS"}, {"id": "http", "label": "HTTP / Aplicación (upstream)"}]},
+              {"id": "hypothesis", "label": "Hipótesis principal", "type": "select", "options": [{"id": "target-overload", "label": "Targets sobrecargados (timeout en upstream)"}, {"id": "dns-flaky", "label": "DNS intermitente"}, {"id": "network-partition", "label": "Partición de red"}, {"id": "tls-renegotiation", "label": "Re-negociación TLS fallida"}]},
+              {"id": "evidence_support", "label": "Evidencia que respalda", "type": "textarea", "max_length": 300},
+              {"id": "evidence_missing", "label": "Evidencia faltante", "type": "textarea", "max_length": 300},
+              {"id": "next_step", "label": "Siguiente paso", "type": "select", "options": [{"id": "scale-targets", "label": "Escalar targets / revisar autoscaling"}, {"id": "check-dns", "label": "Investigar DNS"}, {"id": "check-firewall", "label": "Revisar firewall/SG"}, {"id": "check-tls", "label": "Revisar certificados"}]},
+              {"id": "summary", "label": "Resumen técnico", "type": "textarea", "max_length": 500}
+            ],
+            "accepted_answer": {"affected_layer": "http", "hypothesis": "target-overload", "next_step": "scale-targets"},
+            "required_terms": ["504", "target timeout", "healthy", "upstream", "timeout"],
+            "incorrect_feedback": "Revisa: DNS y TCP mayormente OK; TLS OK; HTTP 504 + 'target timeout' en ALB + targets healthy parcial = upstream sobrecargado. Capa: HTTP/aplicación."
+          },
+          "verification": "El informe se valida contra campos y términos. No se ejecutan pruebas de red reales.",
+          "common_errors": [
+            {"error": "Investigar HTTP antes de validar DNS/TCP", "cause": "Sin resolución y conectividad, HTTP no aplica.", "recovery": "Sigue orden: DNS → TCP → TLS → HTTP."},
+            {"error": "Atribuir 504 a red sin revisar logs ALB", "cause": "504 = timeout esperando upstream; no necesariamente red.", "recovery": "Lee logs del balanceador: 'target timeout' apunta a upstream."},
+            {"error": "Confundir health check passing con target sano", "cause": "Health check puede pasar pero target lento bajo carga.", "recovery": "Correlaciona health checks con latencia real y errores 5xx."},
+            {"error": "Asumir que timeout TCP = firewall", "cause": "Puede ser target caído, SG, NACL, o red.", "recovery": "Corrobora con SG, NACL, VPC flow logs antes de concluir."},
+            {"error": "Atribuir 502 a una única causa", "cause": "502 Bad Gateway tiene múltiples causas: timeout, respuesta malformada, TLS handshake fail, connection reset. No es solo 'no pudo conectar'.", "recovery": "Investiga logs del target y ALB para distinguir: timeout vs malformed response vs TLS fail vs RST."}
+          ],
+          "assessment": {
+            "id": "networking-intermediate-diagnostics-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "ni1", "prompt": "¿Cuál es el orden correcto de diagnóstico por capas?", "options": [{"id": "order", "label": "DNS → TCP/UDP → TLS → HTTP"}, {"id": "reverse", "label": "HTTP → TLS → TCP → DNS"}, {"id": "random", "label": "Cualquier orden; todas son independientes"}], "correct_option": "order", "feedback_by_option": {"order": "Correcto: cada capa depende de la anterior.", "reverse": "Invierte la dependencia.", "random": "El orden importa: fallo en capa N bloquea N+1."}},
+              {"id": "ni2", "prompt": "HTTP 502 en ALB puede indicar:", "options": [{"id": "multiple", "label": "Múltiples causas: timeout, respuesta inválida del target, fallo TLS handshake, connection reset"}, {"id": "target-conn", "label": "Solo que ALB no pudo establecer conexión con el target"}, {"id": "target-down", "label": "Target completamente caído"}], "correct_option": "multiple", "feedback_by_option": {"multiple": "Correcto: 502 Bad Gateway tiene varias causas según documentación AWS.", "target-conn": "Incompleto: es una causa posible, no la única.", "target-down": "Target caído suele dar 503 si health check falla."}},
+              {"id": "ni3", "prompt": "¿Qué significa 'target timeout' en logs de ALB?", "options": [{"id": "upstream-slow", "label": "El target (upstream) no respondió dentro del timeout configurado"}, {"id": "dns-timeout", "label": "ALB no pudo resolver DNS del target"}, {"id": "health-check", "label": "Health check superó timeout"}], "correct_option": "upstream-slow", "feedback_by_option": {"upstream-slow": "Correcto: target timeout = upstream no respondió a tiempo.", "dns-timeout": "ALB usa IPs de targets, no DNS por request.", "health-check": "Health check tiene su propio timeout y log."}},
+              {"id": "ni4", "prompt": "Una captura TCP muestra SYN enviado pero sin SYN-ACK. ¿Capa probable?", "options": [{"id": "tcp-firewall", "label": "Transporte: firewall, SG, NACL o target no escuchando"}, {"id": "dns", "label": "DNS: nombre no resuelve"}, {"id": "tls", "label": "TLS: certificado inválido"}], "correct_option": "tcp-firewall", "feedback_by_option": {"tcp-firewall": "Correcto: SYN sin SYN-ACK = paquete perdido o rechazado en red/host.", "dns": "DNS ya resolvió para obtener IP.", "tls": "TLS ocurre después de TCP handshake."}},
+              {"id": "ni5", "prompt": "¿Por qué correlacionar timestamps multi-capa?", "options": [{"id": "correlate", "label": "Vincular evento DNS, TCP handshake, TLS ClientHello y HTTP request en ventana común"}, {"id": "speed", "label": "Para que el diagnóstico sea más rápido"}, {"id": "compliance", "label": "Cumple normativa de auditoría"}], "correct_option": "correlate", "feedback_by_option": {"correlate": "Correcto: correlación temporal une la cadena causal.", "speed": "No es el objetivo principal.", "compliance": "Puede ser requisito, pero no la razón técnica."}}
+            ],
+            "review_topics": {"ni1": "Orden de diagnóstico por capas", "ni2": "Códigos HTTP 502 en ALB - causas múltiples", "ni3": "Target timeout en ALB", "ni4": "Análisis TCP handshake", "ni5": "Correlación temporal"}
+          }
+        }
+      ]
+    },
+    {
+      "id": "python",
+      "title": "Python",
+      "availability": "available",
+      "competency_id": "python-intermediate-data",
+      "environment_required": false,
+      "modules": [
+        {
+          "id": "python-intermediate-data",
+          "title": "Procesamiento de datos operativos: logs, CSVs, JSON Lines",
+          "objective": "Leer, filtrar, transformar y correlacionar datos operativos (logs, CSVs, JSON Lines) con Python estándar, sin dependencias externas.",
+          "concepts": ["csv.DictReader / DictWriter", "json.loads línea a línea (JSON Lines)", "re: extracción de campos de logs", "collections.Counter, defaultdict", "datetime: parsing, timezone, delta", "Generadores para streaming", "Correlación Python + SQL + Linux"],
+          "explanation": [
+            "Este módulo extiende Python Básico (fundamentos, estructuras, funciones, archivos, APIs, automatización) para procesamiento de datos operativos.",
+            "JSON Lines (un JSON por línea) es estándar en CloudWatch Logs, Fluentd, Loki. Se procesa línea a línea con json.loads para streaming sin cargar todo en memoria.",
+            "csv.DictReader mapea columnas a diccionarios; DictWriter escribe resultados estructurados.",
+            "re (regex) extrae request_id, timestamp, level, latency de líneas de log no estructuradas.",
+            "collections.Counter cuenta frecuencias (ej. top errors); defaultdict agrupa (ej. errores por hora).",
+            "datetime parsing con fromisoformat o strptime; timezone-aware (UTC); timedelta para ventanas y SLA.",
+            "Generadores (yield) permiten procesar archivos grandes sin OOM; patrón: read → parse → filter → transform → aggregate → write.",
+            "Reutiliza: python-operations-automation (archivos, subprocess), python-apis-integration (requests, JSON), sql-intermediate-investigation (correlación BD), linux-intermediate-troubleshooting (logs Linux)."
+          ],
+          "worked_example": {
+            "title": "Extraer request_ids con ERROR y cruzar con CSV de operaciones mediante tabla de correspondencia",
+            "steps": [
+              "Leer app.log.jsonl línea a línea; cada línea tiene request_id y level.",
+              "Filtrar level == 'ERROR'; recolectar request_ids en set.",
+              "Leer mapping.csv (request_id, id_operacion) para establecer correspondencia.",
+              "Leer operations.csv con csv.DictReader; usar id_operacion del mapping para filtrar.",
+              "Agrupar por cliente; contar operaciones afectadas; escribir incidents.csv con DictWriter.",
+              "Resultado: CSV con cliente, error_count, request_ids para escalamiento."
+            ],
+            "code": "import json, csv\nfrom collections import defaultdict\n\nerror_rids = set()\nwith open('app.log.jsonl') as f:\n    for line in f:\n        try:\n            log = json.loads(line)\n            if log.get('level') == 'ERROR':\n                rid = log.get('request_id')\n                if rid:\n                    error_rids.add(rid)\n        except json.JSONDecodeError:\n            continue\n\nrid_to_opid = {}\nwith open('mapping.csv') as f:\n    reader = csv.DictReader(f)\n    for row in reader:\n        rid_to_opid[row['request_id']] = row['id_operacion']\n\nerror_opids = {rid_to_opid[rid] for rid in error_rids if rid in rid_to_opid}\n\ncliente_errors = defaultdict(list)\nwith open('operations.csv') as f:\n    reader = csv.DictReader(f)\n    for row in reader:\n        if row['id_operacion'] in error_opids:\n            cliente_errors[row['cliente']].append(row['id_operacion'])\n\nwith open('incidents.csv', 'w', newline='') as f:\n    writer = csv.DictWriter(f, fieldnames=['cliente', 'error_count', 'request_ids'])\n    writer.writeheader()\n    for cliente, ids in cliente_errors.items():\n        writer.writerow({'cliente': cliente, 'error_count': len(ids), 'request_ids': ';'.join(ids)})",
+            "result": "incidents.csv listo para adjuntar en ticket de escalamiento."
+          },
+          "guided_practice": {
+            "id": "python-intermediate-guided-jsonl",
+            "type": "code_completion",
+            "title": "Procesar JSON Lines y contar errores por hora",
+            "instructions": "Completa la función para leer JSON Lines, parsear timestamp ISO, agrupar por hora y contar level='ERROR'.",
+            "prompt": "Archivo: logs.jsonl (cada línea: {\"timestamp\": \"2026-01-15T10:05:12Z\", \"level\": \"ERROR\", \"message\": \"...\"}). Devuelve dict {hora: count_ERROR}.",
+            "starter_code": "import json\nfrom collections import Counter\nfrom datetime import datetime\n\ndef errors_per_hour(path):\n    counts = Counter()\n    with open(path) as f:\n        for line in f:\n            # TODO: parse JSON, extraer timestamp y level\n            # TODO: convertir timestamp a hora (YYYY-MM-DD HH:00)\n            # TODO: si level == 'ERROR': counts[hora] += 1\n    return dict(counts)",
+            "solution": "import json\nfrom collections import Counter\nfrom datetime import datetime\n\ndef errors_per_hour(path):\n    counts = Counter()\n    with open(path) as f:\n        for line in f:\n            record = json.loads(line)\n            ts = record['timestamp']\n            level = record['level']\n            dt = datetime.fromisoformat(ts.replace('Z', '+00:00'))\n            hour = dt.strftime('%Y-%m-%d %H:00')\n            if level == 'ERROR':\n                counts[hour] += 1\n    return dict(counts)"
+          },
+          "independent_practice": {
+            "id": "python-intermediate-independent-correlation",
+            "type": "code_completion",
+            "title": "Correlacionar logs (JSONL) + operaciones (CSV) mediante mapping → reporte",
+            "instructions": "Implementa la función completa. Usa solo stdlib. Los logs usan request_id, las operaciones usan id_operacion. Existe mapping.csv (request_id, id_operacion). Genera reporte con cliente, error_count, top_error_message.",
+            "prompt": "Entradas: app.jsonl (timestamp, level, request_id, message), mapping.csv (request_id, id_operacion), ops.csv (id_operacion, cliente, estado). Salida: reporte.csv (cliente, error_count, top_error_message). top_error_message = mensaje ERROR más frecuente para ese cliente.",
+            "starter_code": "import json, csv\nfrom collections import Counter, defaultdict\n\ndef correlate(logs_path, mapping_path, ops_path, out_path):\n    # TODO: 1) Leer logs → map request_id -> (level, message)\n    # TODO: 2) Filtrar ERRORs → set error_rids\n    # TODO: 3) Leer mapping.csv → map request_id -> id_operacion\n    # TODO: 4) Leer ops.csv → map id_operacion -> cliente\n    # TODO: 5) Para cada error_rid: obtener id_operacion, luego cliente, agrupar\n    # TODO: 6) Escribir reporte.csv\n    pass",
+            "solution": "import json, csv\nfrom collections import Counter, defaultdict\n\ndef correlate(logs_path, mapping_path, ops_path, out_path):\n    rid_to_msg = {}\n    error_rids = set()\n    with open(logs_path) as f:\n        for line in f:\n            rec = json.loads(line)\n            rid = rec.get('request_id')\n            level = rec.get('level')\n            msg = rec.get('message', '')\n            if rid and level == 'ERROR':\n                error_rids.add(rid)\n                rid_to_msg[rid] = msg\n    \n    rid_to_opid = {}\n    with open(mapping_path) as f:\n        reader = csv.DictReader(f)\n        for row in reader:\n            rid_to_opid[row['request_id']] = row['id_operacion']\n    \n    op_to_cliente = {}\n    with open(ops_path) as f:\n        reader = csv.DictReader(f)\n        for row in reader:\n            op_to_cliente[row['id_operacion']] = row['cliente']\n    \n    cliente_counter = Counter()\n    cliente_msgs = defaultdict(Counter)\n    for rid in error_rids:\n        if rid in rid_to_opid:\n            opid = rid_to_opid[rid]\n            if opid in op_to_cliente:\n                cliente = op_to_cliente[opid]\n                cliente_counter[cliente] += 1\n                cliente_msgs[cliente][rid_to_msg.get(rid, '')] += 1\n    \n    with open(out_path, 'w', newline='') as f:\n        writer = csv.DictWriter(f, fieldnames=['cliente', 'error_count', 'top_error_message'])\n        writer.writeheader()\n        for cliente, count in cliente_counter.most_common():\n            top_msg = cliente_msgs[cliente].most_common(1)[0][0] if cliente_msgs[cliente] else ''\n            writer.writerow({'cliente': cliente, 'error_count': count, 'top_error_message': top_msg})"
+          },
+          "verification": "El código se ejecuta en sandbox Python con fixtures sintéticos. Se validan salidas CSV/JSON contra esperado. No hay dependencias externas.",
+          "common_errors": [
+            {"error": "Cargar todo el JSONL en memoria", "cause": "Archivos de logs pueden ser GBs; json.load(f) falla.", "recovery": "Procesa línea a línea: for line in f: json.loads(line)."},
+            {"error": "Ignorar timezone en timestamps", "cause": "Mezclar UTC y local rompe correlación temporal.", "recovery": "Siempre parsea a timezone-aware (UTC); usa fromisoformat con Z→+00:00."},
+            {"error": "Regex frágil para extraer campos de log", "cause": "Formato de log cambia; regex rompe.", "recovery": "Prefiere JSON estructurado; si no, regex tolerante y valida extracción."},
+            {"error": "No cerrar archivos / no usar with", "cause": "Fugas de descriptores en procesamiento masivo.", "recovery": "Siempre with open(...); generadores también liberan al agotarse."},
+            {"error": "Asumir equivalencia entre request_id e id_operacion", "cause": "Son identificadores de dominios distintos; no coinciden por defecto.", "recovery": "Usa tabla de correspondencia (mapping) para correlacionar correctamente."}
+          ],
+          "assessment": {
+            "id": "python-intermediate-data-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "pid1", "prompt": "¿Por qué JSON Lines (un JSON por línea) en lugar de un array JSON grande?", "options": [{"id": "streaming", "label": "Permite streaming línea a línea sin cargar todo en memoria"}, {"id": "valid", "label": "Es más válido sintácticamente"}, {"id": "fast", "label": "json.loads es más rápido en arrays"}], "correct_option": "streaming", "feedback_by_option": {"streaming": "Correcto: JSON Lines nace para logs masivos y streaming.", "valid": "Ambos son JSON válido.", "fast": "json.loads por línea es estándar; arrays grandes consumen memoria."}},
+              {"id": "pid2", "prompt": "csv.DictReader devuelve cada fila como:", "options": [{"id": "dict", "label": "dict {columna: valor}"}, {"id": "list", "label": "list [valores]"}, {"id": "tuple", "label": "tuple (valores)"}], "correct_option": "dict", "feedback_by_option": {"dict": "Correcto: DictReader usa encabezados como claves.", "list": "Eso es csv.reader.", "tuple": "No es el formato por defecto."}},
+              {"id": "pid3", "prompt": "Para agrupar conteos por clave en Python stdlib:", "options": [{"id": "counter", "label": "collections.Counter"}, {"id": "dict", "label": "dict manual con if/else"}, {"id": "list", "label": "list y count()"}], "correct_option": "counter", "feedback_by_option": {"counter": "Correcto: Counter es idiomático y eficiente.", "dict": "Funciona pero verboso y propenso a errores.", "list": "O(n²) ineficiente."}},
+              {"id": "pid4", "prompt": "datetime.fromisoformat('2026-01-15T10:05:12Z') en Python 3.11+:", "options": [{"id": "works", "label": "Funciona directamente (soporta Z)"}, {"id": "replace", "label": "Requiere .replace('Z', '+00:00')"}, {"id": "error", "label": "Lanza ValueError"}], "correct_option": "works", "feedback_by_option": {"works": "Correcto: Python 3.11+ parsea Z nativamente.", "replace": "Necesario en 3.10 y anteriores.", "error": "No lanza error en versiones soportadas."}},
+              {"id": "pid5", "prompt": "¿Ventaja de generadores (yield) para procesar logs grandes?", "options": [{"id": "memory", "label": "Procesan elemento a elemento; memoria O(1) vs O(n)"}, {"id": "speed", "label": "Son más rápidos que listas"}, {"id": "simple", "label": "Código más simple siempre"}], "correct_option": "memory", "feedback_by_option": {"memory": "Correcto: streaming evita OOM.", "speed": "No necesariamente más rápidos; evitan asignación masiva.", "simple": "A veces añaden complejidad; úsalos cuando importa memoria."}},
+              {"id": "pid6", "prompt": "Los logs usan request_id y las operaciones usan id_operacion. Para correlacionar:", "options": [{"id": "mapping", "label": "Usar tabla mapping (request_id, id_operacion) como puente"}, {"id": "direct", "label": "Comparar directamente asumiendo que son iguales"}, {"id": "timestamp", "label": "Unir solo por timestamp"}], "correct_option": "mapping", "feedback_by_option": {"mapping": "Correcto: los identificadores son de dominios distintos; requieren correspondencia explícita.", "direct": "Incorrecto: no hay garantía de equivalencia.", "timestamp": "Insuficiente: múltiples operaciones pueden compartir timestamp."}}
+            ],
+            "review_topics": {"pid1": "JSON Lines y streaming", "pid2": "csv.DictReader/DictWriter", "pid3": "collections.Counter y defaultdict", "pid4": "datetime parsing y timezone", "pid5": "Generadores y memoria", "pid6": "Correlación mediante tabla de correspondencia"}
+          }
+        }
+      ]
+    },
+    {
       "id": "production-support",
       "title": "Production Support",
       "availability": "blocked_prerequisites",
-      "competency_id": "support-intermediate-investigation",
+      "competency_id": "support-cross-domain-investigation",
       "environment_required": false,
       "modules": [
         {
@@ -105,8 +535,93 @@
               "ia5": "Correlación temporal y causalidad"
             }
           }
+        },
+        {
+          "id": "support-cross-domain-investigation",
+          "title": "Investigación transversal: correlacionar Linux, SQL, AWS, Redes, Python",
+          "objective": "Aplicar metodología de investigación estructurada para correlacionar evidencia de 5 dominios (Linux, SQL, AWS, Redes, Python) y producir un informe de incidente con hipótesis priorizada y plan de acción.",
+          "concepts": ["Metodología de investigación transversal", "Cadena de custodia de evidencia", "Matriz de correlación multi-dominio", "Hipótesis primaria vs secundaria", "Escalamiento fundamentado", "Comunicación técnica ejecutiva"],
+          "explanation": [
+            "Este módulo integra TODOS los conocimientos Intermediate: Linux troubleshooting, SQL investigation, AWS observability, Networking diagnostics, Python data processing.",
+            "La investigación transversal NO re-enseña cada dominio; asume competencias Intermediate y se enfoca en CORRELACIONAR.",
+            "Flujo: 1) Ingesta de evidencia multi-fuente (logs Linux, consultas SQL, alarmas CloudWatch, capturas red, scripts Python). 2) Normalización: timestamps UTC, IDs de correlación (request_id, trace_id, operation_id). 3) Matriz de correlación: filas = eventos, columnas = dominio/señal. 4) Identificar patrón causal común. 5) Hipótesis primaria + secundaria + evidencia faltante. 6) Informe: resumen ejecutivo, detalle técnico, siguiente paso, responsable.",
+            "Reutiliza: support-incident-analysis (rutina inicial, clasificación, comunicación), linux-intermediate-troubleshooting (USE/RED, correlación logs/procesos/red), sql-intermediate-investigation (JOIN ops+events, análisis temporal), aws-intermediate-observability (alarmas, métricas, logs, correlación), networking-intermediate-diagnostics (capas DNS→TCP→TLS→HTTP), python-intermediate-data (procesamiento JSONL/CSV, correlación programática)."
+          ],
+          "worked_example": {
+            "title": "Incidente: pagos lentos → correlación 5 dominios → causa: upstream tarjetas",
+            "steps": [
+              "Ingesta: (Linux) journalctl ERROR timeout tarjetas-api cada 30s. (SQL) operations estado=ERROR, 47 filas última hora. (AWS) ALARM-301 5xxErrors ALB-pagos, TargetResponseTime p99 12s. (Red) curl API pagos → 504, ALB log 'target timeout'. (Python) script correlaciona request_ids → 47 ops ERROR = mismo request_ids en log Linux.",
+              "Normalización: todos timestamps a UTC; request_id como clave de unión.",
+              "Matriz: fila por request_id; columnas: Linux log (timeout), SQL (estado ERROR), AWS (5xx, latency), Red (504), Python (conteo). Patrón: 100% coinciden en ventana 10:00-10:10.",
+              "Hipótesis primaria: proveedor tarjetas-api degradado (latencia ↑ → timeout → 504 → 5xx → ops ERROR).",
+              "Hipótesis secundaria: configuración timeout ALB→target podría ser agresiva, pero requiere evidencia (métricas de latencia del target, timeout actual configurado).",
+              "Evidencia faltante: logs directos de tarjetas-api (requiere acceso proveedor), métricas internas del proveedor, configuración actual de timeout ALB→target.",
+              "Informe: ejecutivo (impacto 47 pagos fallidos, 10 min), técnico (matriz, hipótesis, evidencia), acción (contactar proveedor con request_ids, solicitar métricas de latencia target y timeout ALB actual, monitorear). NO se recomienda cambiar timeout sin evidencia."
+            ],
+            "result": "Informe completo adjunto a ticket; escalamiento a proveedor con datos; mitigación pendiente de evidencia de configuración."
+          },
+          "guided_practice": {
+            "id": "support-cross-domain-guided-matrix",
+            "type": "choice",
+            "title": "Construir matriz de correlación e identificar patrón",
+            "instructions": "Escenario sintético. Dada la matriz parcial, elige el patrón causal que mejor explica TODAS las señales.",
+            "prompt": "Matriz (filas=request_id, columnas=dominio):\n- req-001: Linux log ERROR timeout, SQL estado=ERROR, AWS 5xxErrors, Red 504, Python count=1\n- req-002: Linux log ERROR timeout, SQL estado=ERROR, AWS 5xxErrors, Red 504, Python count=1\n- req-003: Linux log ERROR timeout, SQL estado=ERROR, AWS 5xxErrors, Red 504, Python count=1\nTodas en ventana 5 min. ¿Patrón?",
+            "options": [
+              {"id": "upstream-degraded", "label": "Upstream (servicio dependiente) degradado: timeout consistente en Linux + 504/5xx en red/AWS + ERROR en BD"},
+              {"id": "db-lock", "label": "Bloqueo en base de datos: causaría ERROR en SQL pero no timeout en Linux ni 504 en red"},
+              {"id": "network-partition", "label": "Partición de red: causaría fallos intermitentes, no 100% consistentes en 5 min"}
+            ],
+            "correct_option": "upstream-degraded",
+            "feedback_by_option": {
+              "upstream-degraded": "Correcto: consistencia 100% en 5 min + timeout Linux + 504/5xx + ERROR BD = upstream lento/caído.",
+              "db-lock": "Incorrecto: DB lock no genera timeout en logs de aplicación hacia upstream ni 504 en ALB.",
+              "network-partition": "Incorrecto: partición daría patrón intermitente, no 3/3 consistentes."
+            }
+          },
+          "independent_practice": {
+            "id": "support-cross-domain-independent-full",
+            "type": "incident_report",
+            "title": "Investigación transversal completa: ingesta → matriz → hipótesis → informe",
+            "instructions": "Completa el informe estructurado. Usa la evidencia multi-dominio dada. Distingue hechos, correlaciones, hipótesis y gaps. NO recomiendes cambios de configuración sin evidencia.",
+            "prompt": "Evidencia ingesta (últimos 15 min):\n1. Linux (journalctl app): 23 ERROR 'connection timeout to cards-api:8443' (request_ids: req-100..req-122).\n2. SQL (operations): 23 filas estado=ERROR, mismos request_ids, cliente='premium'.\n3. AWS: ALARM-402 (5xxErrors > 2% en ALB-pagos), TargetResponseTime p99=15s, HealthyHostCount 2/3.\n4. Red: curl ALB-pagos → 504; ALB access log: 23 HTTP 504, target group 'tg-pagos', target timeout 10s.\n5. Python: script procesa app.jsonl + ops.csv → reporte: cliente premium 23 errores, top msg 'connection timeout'.\nDocumenta investigación.",
+            "fields": [
+              {"id": "correlation_key", "label": "Clave de correlación usada", "type": "select", "options": [{"id": "request_id", "label": "request_id (presente en todos los dominios)"}, {"id": "timestamp", "label": "Solo timestamp"}, {"id": "client_ip", "label": "IP cliente"}]},
+              {"id": "primary_hypothesis", "label": "Hipótesis primaria", "type": "select", "options": [{"id": "cards-api-degraded", "label": "cards-api (upstream) degradado: timeout → 504 → 5xx → ops ERROR"}, {"id": "alb-misconfig", "label": "ALB mal configurado (timeout muy bajo)"}, {"id": "db-overload", "label": "Base de datos sobrecargada"}, {"id": "network-issue", "label": "Problema de red general"}]},
+              {"id": "evidence_matrix", "label": "Matriz de correlación (resumen)", "type": "textarea", "max_length": 500},
+              {"id": "secondary_hypothesis", "label": "Hipótesis secundaria", "type": "textarea", "max_length": 300},
+              {"id": "evidence_gaps", "label": "Evidencia faltante (gaps)", "type": "textarea", "max_length": 300},
+              {"id": "executive_summary", "label": "Resumen ejecutivo (≤3 líneas)", "type": "textarea", "max_length": 300},
+              {"id": "action_plan", "label": "Plan de acción (pasos ordenados)", "type": "textarea", "max_length": 500},
+              {"id": "responsible", "label": "Responsable próximo paso", "type": "select", "options": [{"id": "provider", "label": "Equipo proveedor tarjetas-api (con request_ids)"}, {"id": "infra", "label": "Equipo infra (revisar métricas target y timeout ALB)"}, {"id": "dba", "label": "DBA (revisar BD)"}, {"id": "netops", "label": "NetOps (revisar red)"}]}],
+            "accepted_answer": {"correlation_key": "request_id", "primary_hypothesis": "cards-api-degraded", "responsible": "provider"},
+            "required_terms": ["request_id", "cards-api", "timeout", "504", "5xx", "premium", "23"],
+            "incorrect_feedback": "Revisa: request_id une todos los dominios; 23 coincidencias exactas; patrón apunta a upstream (cards-api); responsable: proveedor con request_ids; acción: contactar proveedor + solicitar métricas target y timeout ALB actual (no cambiar sin evidencia)."
+          },
+          "verification": "El informe se valida contra campos estructurados, términos requeridos y coherencia lógica. No se ejecuta investigación real.",
+          "common_errors": [
+            {"error": "Tratar cada dominio en aislamiento", "cause": "La investigación transversal REQUIERE correlación; silos pierden la cadena causal.", "recovery": "Siempre usa clave de correlación (request_id, trace_id) para unir evidencia."},
+            {"error": "Saltar normalización de timestamps", "cause": "UTC vs local + formatos distintos = correlación rota.", "recovery": "Convierte TODO a UTC ISO 8601 antes de construir matriz."},
+            {"error": "Hipótesis sin evidencia multi-dominio", "cause": "Una señal (ej. solo log Linux) no basta para hipótesis transversal.", "recovery": "Exige al menos 3 dominios corroborando la misma hipótesis."},
+            {"error": "Informe sin resumen ejecutivo", "cause": "Stakeholders no técnicos necesitan impacto y acción en 3 líneas.", "recovery": "Siempre incluye: impacto, hipótesis, acción inmediata."},
+            {"error": "Escalar sin request_ids concretos", "cause": "Equipo receptor no puede reproducir sin identificadores.", "recovery": "Adjunta lista de request_ids, ventana temporal, y matriz resumida."},
+            {"error": "Recomendar cambio de configuración sin evidencia", "cause": "Modificar timeout ALB sin métricas de latencia del target ni timeout actual es especulación.", "recovery": "Primero obtén: latencia p99 del target, timeout configurado en ALB, health checks. Luego evalúa si el cambio está justificado."}
+          ],
+          "assessment": {
+            "id": "support-cross-domain-investigation-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "scd1", "prompt": "¿Cuál es la clave de correlación MÁS útil para unir evidencia multi-dominio?", "options": [{"id": "request_id", "label": "request_id / trace_id / operation_id (identificador de flujo)"}, {"id": "timestamp", "label": "Solo timestamp"}, {"id": "ip", "label": "IP de origen"}], "correct_option": "request_id", "feedback_by_option": {"request_id": "Correcto: identifica unívocamente una transacción end-to-end.", "timestamp": "Timestamp solo da ventana; muchas transacciones comparten tiempo.", "ip": "IP no distingue transacciones del mismo cliente."}},
+              {"id": "scd2", "prompt": "¿Por qué normalizar timestamps a UTC ANTES de correlacionar?", "options": [{"id": "align", "label": "Alinear eventos de fuentes con zonas horarias y formatos distintos"}, {"id": "format", "label": "Hacerlos bonitos"}, {"id": "storage", "label": "Ahorrar espacio"}], "correct_option": "align", "feedback_by_option": {"align": "Correcto: logs Linux (local), CloudWatch (UTC), SQL (variable) → deben alinearse.", "format": "No es el objetivo.", "storage": "Irrelevante."}},
+              {"id": "scd3", "prompt": "Una hipótesis primaria transversal requiere:", "options": [{"id": "multi-domain", "label": "Corroboración de al menos 3 dominios independientes"}, {"id": "single", "label": "Una señal fuerte en un dominio"}, {"id": "intuition", "label": "Intuición del analista senior"}], "correct_option": "multi-domain", "feedback_by_option": {"multi-domain": "Correcto: transversal = multi-dominio corroborado.", "single": "Eso es hipótesis de dominio único.", "intuition": "La intuición orienta; la evidencia valida."}},
+              {"id": "scd4", "prompt": "¿Qué debe incluir SIEMPRE el resumen ejecutivo?", "options": [{"id": "impact-action", "label": "Impacto (qué/cuánto), hipótesis principal, acción inmediata"}, {"id": "technical", "label": "Detalle técnico completo"}, {"id": "blame", "label": "Quién tiene la culpa"}], "correct_option": "impact-action", "feedback_by_option": {"impact-action": "Correcto: ejecutivo = decisión rápida.", "technical": "Eso va en detalle técnico.", "blame": "No es propósito del informe."}},
+              {"id": "scd5", "prompt": "Al escalar a proveedor externo, ¿qué adjuntar MÍNIMO?", "options": [{"id": "concrete", "label": "Lista de request_ids, ventana temporal, matriz resumida, hipótesis"}, {"id": "vague", "label": "Descripción general: 'pagos fallan'"}, {"id": "logs", "label": "Todos los logs crudos sin filtrar"}], "correct_option": "concrete", "feedback_by_option": {"concrete": "Correcto: permite al proveedor filtrar sus logs y confirmar.", "vague": "Obliga al proveedor a buscar aguja en pajar.", "logs": "Ruido; proveedor necesita request_ids para filtrar."}},
+              {"id": "scd6", "prompt": "Evidencia: TargetResponseTime p99=15s, timeout ALB→target=10s. ¿Está justificado aumentar timeout a 30s?", "options": [{"id": "needs-more", "label": "Requiere más evidencia: latencia distribución, percentiles, impacto en clientes, capacidad de retry"}, {"id": "yes", "label": "Sí, 15s > 10s justifica el cambio"}, {"id": "no", "label": "No, nunca se debe cambiar timeout"}], "correct_option": "needs-more", "feedback_by_option": {"needs-more": "Correcto: p99=15s con timeout=10s sugiere problema, pero cambiar a 30s requiere evaluar distribución completa, retries, SLA cliente, y capacidad del upstream.", "yes": "Incompleto: p99 supera timeout pero el cambio requiere análisis de riesgo/beneficio.", "no": "Incorrecto: puede estar justificado, pero con evidencia suficiente."}}
+            ],
+            "review_topics": {"scd1": "Claves de correlación", "scd2": "Normalización temporal", "scd3": "Validación multi-dominio", "scd4": "Comunicación ejecutiva", "scd5": "Escalamiento con evidencia", "scd6": "Mitigación basada en evidencia"}
+          }
         }
-      ]
+      ],
+      "project": null
     }
   ],
   "project": null

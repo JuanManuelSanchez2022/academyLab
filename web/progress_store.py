@@ -125,6 +125,25 @@ def initialize():
             );
             """
         )
+    migrate_learner_profile()
+
+
+def migrate_learner_profile():
+    """Add user_id column to learner_profile if not already present."""
+    with _lock, _transaction() as connection:
+        try:
+            connection.execute(
+                "ALTER TABLE learner_profile ADD COLUMN user_id TEXT"
+            )
+        except sqlite3.OperationalError:
+            # Column already exists
+            pass
+        try:
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS learner_profile_user_idx ON learner_profile(user_id)"
+            )
+        except sqlite3.OperationalError:
+            pass
 
 
 def _ensure_learner(connection, learner_id):

@@ -1,0 +1,93 @@
+{
+  "id": "production-support",
+  "title": "Soporte a Producción",
+  "availability": "available",
+  "competency_id": "support-cross-domain-investigation",
+  "environment_required": false,
+  "modules": [
+    {
+      "id": "support-cross-domain-investigation",
+      "title": "Investigación transversal: correlacionar Linux, SQL, AWS, Redes, Python",
+      "objective": "Aplicar metodología de investigación estructurada para correlacionar evidencia de 5 dominios (Linux, SQL, AWS, Redes, Python) y producir un informe de incidente con hipótesis priorizada y plan de acción.",
+      "concepts": ["Metodología de investigación transversal", "Cadena de custodia de evidencia", "Matriz de correlación multi-dominio", "Hipótesis primaria vs secundaria", "Escalamiento fundamentado", "Comunicación técnica ejecutiva"],
+      "explanation": [
+        "Este módulo integra TODOS los conocimientos Intermediate: Linux troubleshooting, SQL investigation, AWS observability, Networking diagnostics, Python data processing.",
+        "La investigación transversal NO re-enseña cada dominio; asume competencias Intermediate y se enfoca en CORRELACIONAR.",
+        "Flujo: 1) Ingesta de evidencia multi-fuente (logs Linux, consultas SQL, alarmas CloudWatch, capturas red, scripts Python). 2) Normalización: timestamps UTC, IDs de correlación (request_id, trace_id, operation_id). 3) Matriz de correlación: filas = eventos, columnas = dominio/señal. 4) Identificar patrón causal común. 5) Hipótesis primaria + secundaria + evidencia faltante. 6) Informe: resumen ejecutivo, detalle técnico, siguiente paso, responsable.",
+        "Reutiliza: support-incident-analysis (rutina inicial, clasificación, comunicación), linux-intermediate-troubleshooting (USE/RED, correlación logs/procesos/red), sql-intermediate-investigation (JOIN ops+events, análisis temporal), aws-intermediate-observability (alarmas, métricas, logs, correlación), networking-intermediate-diagnostics (capas DNS→TCP→TLS→HTTP), python-intermediate-data (procesamiento JSONL/CSV, correlación programática)."
+      ],
+      "worked_example": {
+        "title": "Incidente: pagos lentos → correlación 5 dominios → causa: upstream tarjetas",
+        "steps": [
+          "Ingesta: (Linux) journalctl ERROR timeout tarjetas-api cada 30s. (SQL) operations estado=ERROR, 47 filas última hora. (AWS) ALARM-301 5xxErrors ALB-pagos, TargetResponseTime p99 12s. (Red) curl API pagos → 504, ALB log 'target timeout'. (Python) script correlaciona request_ids → 47 ops ERROR = mismo request_ids en log Linux.",
+          "Normalización: todos timestamps a UTC; request_id como clave de unión.",
+          "Matriz: fila por request_id; columnas: Linux log (timeout), SQL (estado ERROR), AWS (5xx, latency), Red (504), Python (conteo). Patrón: 100% coinciden en ventana 10:00-10:10.",
+          "Hipótesis primaria: proveedor tarjetas-api degradado (latencia ↑ → timeout → 504 → 5xx → ops ERROR).",
+          "Hipótesis secundaria: configuración timeout ALB→target podría ser agresiva, pero requiere evidencia (métricas de latencia del target, timeout actual configurado).",
+          "Evidencia faltante: logs directos de tarjetas-api (requiere acceso proveedor), métricas internas del proveedor, configuración actual de timeout ALB→target.",
+          "Informe: ejecutivo (impacto 47 pagos fallidos, 10 min), técnico (matriz, hipótesis, evidencia), acción (contactar proveedor con request_ids, solicitar métricas de latencia target y timeout ALB actual, monitorear). NO se recomienda cambiar timeout sin evidencia."
+        ],
+        "result": "Informe completo adjunto a ticket; escalamiento a proveedor con datos; mitigación pendiente de evidencia de configuración."
+      },
+      "guided_practice": {
+        "id": "support-cross-domain-guided-matrix",
+        "type": "choice",
+        "title": "Construir matriz de correlación e identificar patrón",
+        "instructions": "Escenario sintético. Dada la matriz parcial, elige el patrón causal que mejor explica TODAS las señales.",
+        "prompt": "Matriz (filas=request_id, columnas=dominio):\n- req-001: Linux log ERROR timeout, SQL estado=ERROR, AWS 5xxErrors, Red 504, Python count=1\n- req-002: Linux log ERROR timeout, SQL estado=ERROR, AWS 5xxErrors, Red 504, Python count=1\n- req-003: Linux log ERROR timeout, SQL estado=ERROR, AWS 5xxErrors, Red 504, Python count=1\nTodas en ventana 5 min. ¿Patrón?",
+        "options": [
+          {"id": "upstream-degraded", "label": "Upstream (servicio dependiente) degradado: timeout consistente en Linux + 504/5xx en red/AWS + ERROR en BD"},
+          {"id": "db-lock", "label": "Bloqueo en base de datos: causaría ERROR en SQL pero no timeout en Linux ni 504 en red"},
+          {"id": "network-partition", "label": "Partición de red: causaría fallos intermitentes, no 100% consistentes en 5 min"}
+        ],
+        "correct_option": "upstream-degraded",
+        "feedback_by_option": {
+          "upstream-degraded": "Correcto: consistencia 100% en 5 min + timeout Linux + 504/5xx + ERROR BD = upstream lento/caído.",
+          "db-lock": "Incorrecto: DB lock no genera timeout en logs de aplicación hacia upstream ni 504 en ALB.",
+          "network-partition": "Incorrecto: partición daría patrón intermitente, no 3/3 consistentes."
+        }
+      },
+      "independent_practice": {
+        "id": "support-cross-domain-independent-full",
+        "type": "incident_report",
+        "title": "Investigación transversal completa: ingesta → matriz → hipótesis → informe",
+        "instructions": "Completa el informe estructurado. Usa la evidencia multi-dominio dada. Distingue hechos, correlaciones, hipótesis y gaps. NO recomiendes cambios de configuración sin evidencia.",
+        "prompt": "Evidencia ingesta (últimos 15 min):\n1. Linux (journalctl app): 23 ERROR 'connection timeout to cards-api:8443' (request_ids: req-100..req-122).\n2. SQL (operations): 23 filas estado=ERROR, mismos request_ids, cliente='premium'.\n3. AWS: ALARM-402 (5xxErrors > 2% en ALB-pagos), TargetResponseTime p99=15s, HealthyHostCount 2/3.\n4. Red: curl ALB-pagos → 504; ALB access log: 23 HTTP 504, target group 'tg-pagos', target timeout 10s.\n5. Python: script procesa app.jsonl + ops.csv → reporte: cliente premium 23 errores, top msg 'connection timeout'.\nDocumenta investigación.",
+        "fields": [
+          {"id": "correlation_key", "label": "Clave de correlación usada", "type": "select", "options": [{"id": "request_id", "label": "request_id (presente en todos los dominios)"}, {"id": "timestamp", "label": "Solo timestamp"}, {"id": "client_ip", "label": "IP cliente"}]},
+          {"id": "primary_hypothesis", "label": "Hipótesis primaria", "type": "select", "options": [{"id": "cards-api-degraded", "label": "cards-api (upstream) degradado: timeout → 504 → 5xx → ops ERROR"}, {"id": "alb-misconfig", "label": "ALB mal configurado (timeout muy bajo)"}, {"id": "db-overload", "label": "Base de datos sobrecargada"}, {"id": "network-issue", "label": "Problema de red general"}]},
+          {"id": "evidence_matrix", "label": "Matriz de correlación (resumen)", "type": "textarea", "max_length": 500},
+          {"id": "secondary_hypothesis", "label": "Hipótesis secundaria", "type": "textarea", "max_length": 300},
+          {"id": "evidence_gaps", "label": "Evidencia faltante (gaps)", "type": "textarea", "max_length": 300},
+          {"id": "executive_summary", "label": "Resumen ejecutivo (≤3 líneas)", "type": "textarea", "max_length": 300},
+          {"id": "action_plan", "label": "Plan de acción (pasos ordenados)", "type": "textarea", "max_length": 500},
+          {"id": "responsible", "label": "Responsable próximo paso", "type": "select", "options": [{"id": "provider", "label": "Equipo proveedor tarjetas-api (con request_ids)"}, {"id": "infra", "label": "Equipo infra (revisar métricas target y timeout ALB)"}, {"id": "dba", "label": "DBA (revisar BD)"}, {"id": "netops", "label": "NetOps (revisar red)"}]}],
+        "accepted_answer": {"correlation_key": "request_id", "primary_hypothesis": "cards-api-degraded", "responsible": "provider"},
+        "required_terms": ["request_id", "cards-api", "timeout", "504", "5xx", "premium", "23"],
+        "incorrect_feedback": "Revisa: request_id une todos los dominios; 23 coincidencias exactas; patrón apunta a upstream (cards-api); responsable: proveedor con request_ids; acción: contactar proveedor + solicitar métricas target y timeout ALB actual (no cambiar sin evidencia)."
+      },
+      "verification": "El informe se valida contra campos estructurados, términos requeridos y coherencia lógica. No se ejecuta investigación real.",
+      "common_errors": [
+        {"error": "Tratar cada dominio en aislamiento", "cause": "La investigación transversal REQUIERE correlación; silos pierden la cadena causal.", "recovery": "Siempre usa clave de correlación (request_id, trace_id) para unir evidencia."},
+        {"error": "Saltar normalización de timestamps", "cause": "UTC vs local + formatos distintos = correlación rota.", "recovery": "Convierte TODO a UTC ISO 8601 antes de construir matriz."},
+        {"error": "Hipótesis sin evidencia multi-dominio", "cause": "Una señal (ej. solo log Linux) no basta para hipótesis transversal.", "recovery": "Exige al menos 3 dominios corroborando la misma hipótesis."},
+        {"error": "Informe sin resumen ejecutivo", "cause": "Stakeholders no técnicos necesitan impacto y acción en 3 líneas.", "recovery": "Siempre incluye: impacto, hipótesis, acción inmediata."},
+        {"error": "Escalar sin request_ids concretos", "cause": "Equipo receptor no puede reproducir sin identificadores.", "recovery": "Adjunta lista de request_ids, ventana temporal, y matriz resumida."},
+        {"error": "Recomendar cambio de configuración sin evidencia", "cause": "Modificar timeout ALB sin métricas de latencia del target ni timeout actual es especulación.", "recovery": "Primero obtén: latencia p99 del target, timeout configurado en ALB, health checks. Luego evalúa si el cambio está justificado."}
+      ],
+      "assessment": {
+        "id": "support-cross-domain-investigation-assessment",
+        "type": "conceptual",
+        "questions": [
+          {"id": "scd1", "prompt": "¿Cuál es la clave de correlación MÁS útil para unir evidencia multi-dominio?", "options": [{"id": "request_id", "label": "request_id / trace_id / operation_id (identificador de flujo)"}, {"id": "timestamp", "label": "Solo timestamp"}, {"id": "ip", "label": "IP de origen"}], "correct_option": "request_id", "feedback_by_option": {"request_id": "Correcto: identifica unívocamente una transacción end-to-end.", "timestamp": "Timestamp solo da ventana; muchas transacciones comparten tiempo.", "ip": "IP no distingue transacciones del mismo cliente."}},
+          {"id": "scd2", "prompt": "¿Por qué normalizar timestamps a UTC ANTES de correlacionar?", "options": [{"id": "align", "label": "Alinear eventos de fuentes con zonas horarias y formatos distintos"}, {"id": "format", "label": "Hacerlos bonitos"}, {"id": "storage", "label": "Ahorrar espacio"}], "correct_option": "align", "feedback_by_option": {"align": "Correcto: logs Linux (local), CloudWatch (UTC), SQL (variable) -> deben alinearse.", "format": "No es el objetivo.", "storage": "Irrelevante."}},
+          {"id": "scd3", "prompt": "Una hipótesis primaria transversal requiere:", "options": [{"id": "multi-domain", "label": "Corroboración de al menos 3 dominios independientes"}, {"id": "single", "label": "Una señal fuerte en un dominio"}, {"id": "intuition", "label": "Intuición del analista senior"}], "correct_option": "multi-domain", "feedback_by_option": {"multi-domain": "Correcto: transversal = multi-dominio corroborado.", "single": "Eso es hipótesis de dominio único.", "intuition": "La intuición orienta; la evidencia valida."}},
+          {"id": "scd4", "prompt": "¿Qué debe incluir SIEMPRE el resumen ejecutivo?", "options": [{"id": "impact-action", "label": "Impacto (qué/cuánto), hipótesis principal, acción inmediata"}, {"id": "technical", "label": "Detalle técnico completo"}, {"id": "blame", "label": "Quién tiene la culpa"}], "correct_option": "impact-action", "feedback_by_option": {"impact-action": "Correcto: ejecutivo = decisión rápida.", "technical": "Eso va en detalle técnico.", "blame": "No es propósito del informe."}},
+          {"id": "scd5", "prompt": "Al escalar a proveedor externo, ¿qué adjuntar MÍNIMO?", "options": [{"id": "concrete", "label": "Lista de request_ids, ventana temporal, matriz resumida, hipótesis"}, {"id": "vague", "label": "Descripción general: 'pagos fallan'"}, {"id": "logs", "label": "Todos los logs crudos sin filtrar"}], "correct_option": "concrete", "feedback_by_option": {"concrete": "Correcto: permite al proveedor filtrar sus logs y confirmar.", "vague": "Obliga al proveedor a buscar aguja en pajar.", "logs": "Ruido; proveedor necesita request_ids para filtrar."}},
+          {"id": "scd6", "prompt": "Evidencia: TargetResponseTime p99=15s, timeout ALB->target=10s. ¿Está justificado aumentar timeout a 30s?", "options": [{"id": "needs-more", "label": "Requiere más evidencia: latencia distribución, percentiles, impacto en clientes, capacidad de retry"}, {"id": "yes", "label": "Sí, 15s > 10s justifica el cambio"}, {"id": "no", "label": "No, nunca se debe cambiar timeout"}], "correct_option": "needs-more", "feedback_by_option": {"needs-more": "Correcto: p99=15s con timeout=10s sugiere problema, pero cambiar a 30s requiere evaluar distribución completa, retries, SLA cliente, y capacidad del upstream.", "yes": "Incompleto: p99 supera timeout pero el cambio requiere análisis de riesgo/beneficio.", "no": "Incorrecto: puede estar justificado, pero con evidencia suficiente."}}
+        ],
+        "review_topics": {"scd1": "Claves de correlación", "scd2": "Normalización temporal", "scd3": "Validación multi-dominio", "scd4": "Comunicación ejecutiva", "scd5": "Escalamiento con evidencia", "scd6": "Mitigación basada en evidencia"}
+      }
+    }
+  ]
+}

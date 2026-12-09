@@ -1353,5 +1353,177 @@ class HardeningValidationTests(unittest.TestCase):
             linux_virtual_engine.VirtualFilesystem.from_dict(document)
 
 
+class NewCommandsTests(unittest.TestCase):
+    def setUp(self):
+        self.learner_id = make_learner_id()
+        self.engine = linux_virtual_engine.VirtualLinuxEngine()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_dir = linux_virtual_engine.VIRTUAL_FS_DIR
+        linux_virtual_engine.VIRTUAL_FS_DIR = Path(self.temp_dir.name) / "virtual_fs"
+
+    def tearDown(self):
+        linux_virtual_engine.VIRTUAL_FS_DIR = self.original_dir
+        self.temp_dir.cleanup()
+        self.engine.clear()
+
+    def test_grep_basic(self):
+        self.engine.execute(self.learner_id, 'echo "ERROR: fallo" > log.txt')
+        self.engine.execute(self.learner_id, 'echo "todo bien" >> log.txt')
+        r = self.engine.execute(self.learner_id, "grep ERROR log.txt")
+        self.assertTrue(r["ok"])
+        self.assertIn("ERROR: fallo", r["output"])
+
+    def test_grep_with_line_number(self):
+        self.engine.execute(self.learner_id, 'echo "primera" > log.txt')
+        self.engine.execute(self.learner_id, 'echo "segunda ERROR" >> log.txt')
+        r = self.engine.execute(self.learner_id, "grep -n ERROR log.txt")
+        self.assertTrue(r["ok"])
+        self.assertIn("2:", r["output"])
+
+    def test_grep_case_insensitive(self):
+        self.engine.execute(self.learner_id, 'echo "Error" > log.txt')
+        r = self.engine.execute(self.learner_id, 'grep -i error log.txt')
+        self.assertTrue(r["ok"])
+        self.assertIn("Error", r["output"])
+
+    def test_grep_invert(self):
+        self.engine.execute(self.learner_id, 'echo "a" > log.txt')
+        self.engine.execute(self.learner_id, 'echo "b" >> log.txt')
+        r = self.engine.execute(self.learner_id, 'grep -v a log.txt')
+        self.assertTrue(r["ok"])
+        self.assertIn("b", r["output"])
+        self.assertNotIn("a", r["output"])
+
+    def test_grep_file_not_found(self):
+        r = self.engine.execute(self.learner_id, "grep x noexiste.txt")
+        self.assertFalse(r["ok"])
+        self.assertIsNotNone(r["error"])
+
+    def test_find_basic(self):
+        self.engine.execute(self.learner_id, "mkdir reportes")
+        self.engine.execute(self.learner_id, "touch informe.txt")
+        self.engine.execute(self.learner_id, "cd reportes")
+        self.engine.execute(self.learner_id, "touch interno.txt")
+        self.engine.execute(self.learner_id, "cd ..")
+        r = self.engine.execute(self.learner_id, "find /terminal")
+        self.assertTrue(r["ok"])
+        self.assertIn("reportes", r["output"])
+        self.assertIn("informe.txt", r["output"])
+
+    def test_find_maxdepth(self):
+        self.engine.execute(self.learner_id, "mkdir -p a/b/c")
+        r = self.engine.execute(self.learner_id, "find -maxdepth 1 /terminal")
+        self.assertTrue(r["ok"])
+        self.assertNotIn("c", r["output"])
+
+    def test_find_type_file(self):
+        self.engine.execute(self.learner_id, "mkdir dir1")
+        self.engine.execute(self.learner_id, "touch f1.txt")
+        r = self.engine.execute(self.learner_id, 'find -type f /terminal')
+        self.assertTrue(r["ok"])
+        self.assertIn("f1.txt", r["output"])
+        self.assertNotIn("dir1", r["output"])
+
+    def test_find_type_dir(self):
+        self.engine.execute(self.learner_id, "mkdir dir1")
+        self.engine.execute(self.learner_id, "touch f1.txt")
+        r = self.engine.execute(self.learner_id, 'find -type d /terminal')
+        self.assertTrue(r["ok"])
+        self.assertIn("dir1", r["output"])
+
+    def test_head_basic(self):
+        self.engine.execute(self.learner_id, 'echo "linea1" > f.txt')
+        self.engine.execute(self.learner_id, 'echo "linea2" >> f.txt')
+        self.engine.execute(self.learner_id, 'echo "linea3" >> f.txt')
+        r = self.engine.execute(self.learner_id, "head -n 2 f.txt")
+        self.assertTrue(r["ok"])
+        lines = r["output"].splitlines()
+        self.assertEqual(len(lines), 2)
+
+    def test_tail_basic(self):
+        self.engine.execute(self.learner_id, 'echo "linea1" > f.txt')
+        self.engine.execute(self.learner_id, 'echo "linea2" >> f.txt')
+        self.engine.execute(self.learner_id, 'echo "linea3" >> f.txt')
+        r = self.engine.execute(self.learner_id, "tail -n 2 f.txt")
+        self.assertTrue(r["ok"])
+        lines = r["output"].splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertIn("linea3", lines[-1])
+
+    def test_wc_basic(self):
+        self.engine.execute(self.learner_id, 'echo "hola mundo" > f.txt')
+        r = self.engine.execute(self.learner_id, "wc -l f.txt")
+        self.assertTrue(r["ok"])
+        self.assertIn("1", r["output"])
+
+    def test_wc_default(self):
+        self.engine.execute(self.learner_id, 'echo "hola mundo" > f.txt')
+        r = self.engine.execute(self.learner_id, "wc f.txt")
+        self.assertTrue(r["ok"])
+        self.assertIn("f.txt", r["output"])
+
+    def test_date_returns_iso(self):
+        r = self.engine.execute(self.learner_id, "date")
+        self.assertTrue(r["ok"])
+        self.assertIn("T", r["output"])
+
+    def test_id_returns_uid(self):
+        r = self.engine.execute(self.learner_id, "id")
+        self.assertTrue(r["ok"])
+        self.assertIn("uid=1000", r["output"])
+
+    def test_uname_returns_linux(self):
+        r = self.engine.execute(self.learner_id, "uname")
+        self.assertTrue(r["ok"])
+        self.assertIn("Linux", r["output"])
+
+    def test_stat_basic(self):
+        self.engine.execute(self.learner_id, "touch f.txt")
+        r = self.engine.execute(self.learner_id, "stat f.txt")
+        self.assertTrue(r["ok"])
+        self.assertIn("Archivo:", r["output"])
+        self.assertIn("Tamaño:", r["output"])
+
+    def test_stat_directory(self):
+        self.engine.execute(self.learner_id, "mkdir dir1")
+        r = self.engine.execute(self.learner_id, "stat dir1")
+        self.assertTrue(r["ok"])
+        self.assertIn("directorio", r["output"])
+
+    def test_df_returns_table(self):
+        r = self.engine.execute(self.learner_id, "df")
+        self.assertTrue(r["ok"])
+        self.assertIn("Sistema de archivos", r["output"])
+        self.assertIn("virtual", r["output"])
+
+    def test_du_returns_size(self):
+        self.engine.execute(self.learner_id, "touch f.txt")
+        r = self.engine.execute(self.learner_id, "du f.txt")
+        self.assertTrue(r["ok"])
+        self.assertIn("f.txt", r["output"])
+
+    def test_du_directory(self):
+        self.engine.execute(self.learner_id, "mkdir dir1")
+        self.engine.execute(self.learner_id, "touch dir1/f.txt")
+        r = self.engine.execute(self.learner_id, "du dir1")
+        self.assertTrue(r["ok"])
+        self.assertIn("dir1", r["output"])
+
+    def test_new_command_unknown_option_rejected(self):
+        r = self.engine.execute(self.learner_id, "grep --bad log.txt")
+        self.assertFalse(r["ok"])
+        self.assertIsNotNone(r["error"])
+
+    def test_grep_no_pattern_rejected(self):
+        r = self.engine.execute(self.learner_id, "grep")
+        self.assertFalse(r["ok"])
+        self.assertIsNotNone(r["error"])
+
+    def test_find_nonexistent_rejected(self):
+        r = self.engine.execute(self.learner_id, "find /noexiste")
+        self.assertFalse(r["ok"])
+        self.assertIsNotNone(r["error"])
+
+
 if __name__ == "__main__":
     unittest.main()

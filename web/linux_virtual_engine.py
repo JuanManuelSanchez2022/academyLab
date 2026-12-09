@@ -44,6 +44,17 @@ ALLOWED_COMMANDS = {
     "touch",
     "cat",
     "echo",
+    "grep",
+    "find",
+    "head",
+    "tail",
+    "wc",
+    "date",
+    "id",
+    "uname",
+    "stat",
+    "df",
+    "du",
 }
 
 ALLOWED_OPTIONS = {
@@ -54,6 +65,17 @@ ALLOWED_OPTIONS = {
     "cat": set(),
     "echo": set(),
     "pwd": set(),
+    "grep": {"-n", "-i", "-v"},
+    "find": {"-maxdepth", "-type"},
+    "head": {"-n"},
+    "tail": {"-n"},
+    "wc": {"-l", "-w", "-c"},
+    "date": set(),
+    "id": set(),
+    "uname": set(),
+    "stat": set(),
+    "df": set(),
+    "du": set(),
 }
 
 _FORBIDDEN_SHELL_CHARS = set(";|&()$`")
@@ -452,6 +474,7 @@ class _LockEntry:
 _REGISTRY_LOCK = threading.Lock()
 _SHARED_LOCKS: dict[str, _LockEntry] = {}
 MAX_CACHE_ENTRIES = 128
+MAX_LOCK_ENTRIES = 512
 MAX_TMP_AGE_SECONDS = 24 * 60 * 60
 
 
@@ -460,10 +483,24 @@ def _acquire_shared_lock(learner_id: str) -> _LockEntry:
 
     El llamador debe tomar entry.lock (no reentrante) y liberar la referencia
     con _release_shared_lock al terminar.
+
+    El registro tiene un límite acotado (MAX_LOCK_ENTRIES). Cuando se supera,
+    se evictan solo entradas inactivas (sin referencias y sin lock tomado).
+    Nunca se elimina un lock en uso.
     """
     with _REGISTRY_LOCK:
         entry = _SHARED_LOCKS.get(learner_id)
         if entry is None:
+            if len(_SHARED_LOCKS) >= MAX_LOCK_ENTRIES:
+                victim = None
+                for candidate_id, candidate_entry in _SHARED_LOCKS.items():
+                    if candidate_entry.refs <= 0 and not candidate_entry.lock.locked():
+                        victim = candidate_id
+                        break
+                if victim is not None:
+                    _SHARED_LOCKS.pop(victim, None)
+                else:
+                    raise VirtualLinuxError("Registro de locks temporalmente saturado.")
             entry = _LockEntry()
             _SHARED_LOCKS[learner_id] = entry
         entry.refs += 1
@@ -707,22 +744,27 @@ class VirtualLinuxEngine:
 
     def _execute_locked(self, learner_id: str, command: str) -> dict:
         if not isinstance(command, str) or not command.strip():
-            return self._result(False, "", "El comando no puede estar vacío.", VIRTUAL_HOME)
+            session = self._current_session_cwd(learner_id)
+            return self._result(False, "", "El comando no puede estar vacío.", session)
 
         if len(command) > MAX_COMMAND_LENGTH:
-            return self._result(False, "", "El comando excede la longitud máxima.", VIRTUAL_HOME)
+            session = self._current_session_cwd(learner_id)
+            return self._result(False, "", "El comando excede la longitud máxima.", session)
 
         try:
             tokens = self._tokenize(command)
         except VirtualLinuxError as exc:
-            return self._result(False, "", str(exc), VIRTUAL_HOME)
+            session = self._current_session_cwd(learner_id)
+            return self._result(False, "", str(exc), session)
 
         if not tokens:
-            return self._result(False, "", "El comando no puede estar vacío.", VIRTUAL_HOME)
+            session = self._current_session_cwd(learner_id)
+            return self._result(False, "", "El comando no puede estar vacío.", session)
 
         base = tokens[0].value
         if base not in ALLOWED_COMMANDS:
-            return self._result(False, "", f"El comando '{base}' no está permitido.", VIRTUAL_HOME)
+            session = self._current_session_cwd(learner_id)
+            return self._result(False, "", f"El comando '{base}' no está permitido.", session)
 
         state = self._load_or_create(learner_id)
         filesystem, session = state
@@ -754,6 +796,16 @@ class VirtualLinuxEngine:
             return self._result(False, output, f"Error de persistencia: {exc}", session.cwd_path)
 
         return self._result(output == "" or error is None, output, error, session.cwd_path)
+
+    def _current_session_cwd(self, learner_id: str) -> str:
+        """Devuelve el CWD real de la sesión si existe, o el home virtual."""
+        try:
+            loaded = self.load_state(learner_id)
+        except (VirtualLinuxError, OSError):
+            return VIRTUAL_HOME
+        if loaded is None:
+            return VIRTUAL_HOME
+        return loaded[1].cwd_path
 
     def _load_or_create(self, learner_id: str):
         loaded = self.load_state(learner_id)
@@ -906,6 +958,28 @@ class VirtualLinuxEngine:
             return self._cmd_cat(args, filesystem, resolver)
         if base == "echo":
             return self._cmd_echo(args, filesystem)
+        if base == "grep":
+            return self._cmd_grep(args, filesystem, resolver)
+        if base == "find":
+            return self._cmd_find(args, filesystem, resolver)
+        if base == "head":
+            return self._cmd_head(args, filesystem, resolver)
+        if base == "tail":
+            return self._cmd_tail(args, filesystem, resolver)
+        if base == "wc":
+            return self._cmd_wc(args, filesystem, resolver)
+        if base == "date":
+            return self._cmd_date(args, filesystem)
+        if base == "id":
+            return self._cmd_id(args, filesystem)
+        if base == "uname":
+            return self._cmd_uname(args, filesystem)
+        if base == "stat":
+            return self._cmd_stat(args, filesystem, resolver)
+        if base == "df":
+            return self._cmd_df(args, filesystem)
+        if base == "du":
+            return self._cmd_du(args, filesystem, resolver)
         raise VirtualLinuxError(f"Comando '{base}' no implementado.")
 
     def _cmd_pwd(self, session: SessionState):
@@ -1138,4 +1212,282 @@ class VirtualLinuxEngine:
             return "", None, None, mutated
 
         output = " ".join(token.value for token in parts[1:])
+        return output, None, None, False
+
+    def _cmd_grep(self, args: list[_Token], filesystem: VirtualFilesystem, resolver: VirtualPathResolver):
+        if len(args) < 2:
+            raise VirtualLinuxError("grep: se requiere un patrón y al menos un archivo.")
+        options = set()
+        target = None
+        pattern = None
+        i = 0
+        while i < len(args):
+            arg = args[i].value
+            if arg.startswith("-") and arg != "-":
+                for opt in self._split_options(arg):
+                    if opt not in ALLOWED_OPTIONS["grep"]:
+                        raise VirtualLinuxError(f"grep: opción '{opt}' no permitida.")
+                    options.add(opt)
+            elif pattern is None:
+                pattern = arg
+            elif target is None:
+                target = arg
+            else:
+                raise VirtualLinuxError("grep: demasiados operandos.")
+            i += 1
+        if pattern is None or target is None:
+            raise VirtualLinuxError("grep: se requiere un patrón y al menos un archivo.")
+
+        case_insensitive = "-i" in options
+        invert = "-v" in options
+        show_line_numbers = "-n" in options
+
+        search_pattern = pattern.lower() if case_insensitive else pattern
+        node = resolver.resolve(target, filesystem.cwd)
+        if node is None:
+            raise VirtualLinuxError(f"grep: '{target}': No existe el archivo o directorio.")
+
+        lines: list[str] = []
+        if isinstance(node, VirtualFile):
+            content_lines = node.content.splitlines()
+            for idx, line in enumerate(content_lines, 1):
+                haystack = line.lower() if case_insensitive else line
+                match = search_pattern in haystack
+                if match != invert:
+                    prefix = f"{idx}:" if show_line_numbers else ""
+                    lines.append(f"{prefix}{line}")
+        elif isinstance(node, VirtualDirectory):
+            count = 0
+            for child in sorted(node.children.values(), key=lambda n: n.name):
+                if count >= 50:
+                    break
+                if isinstance(child, VirtualFile):
+                    content_lines = child.content.splitlines()
+                    for idx, line in enumerate(content_lines, 1):
+                        haystack = line.lower() if case_insensitive else line
+                        match = search_pattern in haystack
+                        if match != invert:
+                            prefix = f"{child.name}:{idx}:" if show_line_numbers else f"{child.name}:"
+                            lines.append(f"{prefix}{line}")
+                            count += 1
+                            if count >= 50:
+                                break
+        if not lines:
+            return "", None, None, False
+        output = "\n".join(lines)
+        return output, None, None, False
+
+    def _cmd_find(self, args: list[_Token], filesystem: VirtualFilesystem, resolver: VirtualPathResolver):
+        options = {}
+        target = None
+        i = 0
+        while i < len(args):
+            arg = args[i].value
+            if arg.startswith("-") and arg != "-":
+                opt_name = arg
+                if i + 1 < len(args):
+                    opt_value = args[i + 1].value
+                    options[opt_name] = opt_value
+                    i += 2
+                else:
+                    raise VirtualLinuxError(f"find: opción '{arg}' requiere un valor.")
+            else:
+                if target is not None:
+                    raise VirtualLinuxError("find: demasiados operandos.")
+                target = arg
+                i += 1
+
+        start_path = target if target else "."
+        start_node = resolver.resolve(start_path, filesystem.cwd)
+        if start_node is None:
+            raise VirtualLinuxError(f"find: '{start_path}': No existe el archivo o directorio.")
+        if not isinstance(start_node, VirtualDirectory):
+            raise VirtualLinuxError(f"find: '{start_path}': No es un directorio.")
+
+        max_depth = None
+        if "-maxdepth" in options:
+            try:
+                max_depth = int(options["-maxdepth"])
+                if max_depth < 0:
+                    raise ValueError()
+            except ValueError:
+                raise VirtualLinuxError("find: valor de -maxdepth inválido.")
+        type_filter = options.get("-type")
+
+        results: list[str] = []
+        visited = 0
+
+        def walk(node: VirtualDirectory, current_path: str, depth: int):
+            nonlocal visited
+            visited += 1
+            if visited > 1000:
+                return
+            for child in sorted(node.children.values(), key=lambda n: n.name):
+                child_path = current_path + "/" + child.name
+                if type_filter is None or (
+                    type_filter == "d" and isinstance(child, VirtualDirectory)
+                ) or (type_filter == "f" and isinstance(child, VirtualFile)):
+                    results.append(child_path)
+                if isinstance(child, VirtualDirectory):
+                    if max_depth is None or depth + 1 <= max_depth:
+                        walk(child, child_path, depth + 1)
+
+        walk(start_node, start_path, 0)
+        output = "\n".join(results) if results else ""
+        return output, None, None, False
+
+    def _cmd_head(self, args: list[_Token], filesystem: VirtualFilesystem, resolver: VirtualPathResolver):
+        n = 10
+        target = None
+        i = 0
+        while i < len(args):
+            arg = args[i].value
+            if arg == "-n":
+                if i + 1 >= len(args):
+                    raise VirtualLinuxError("head: -n requiere un valor.")
+                try:
+                    n = int(args[i + 1].value)
+                    if n < 0:
+                        raise ValueError()
+                except ValueError:
+                    raise VirtualLinuxError("head: valor de -n inválido.")
+                i += 2
+            elif arg.startswith("-") and arg != "-":
+                raise VirtualLinuxError(f"head: opción '{arg}' no permitida.")
+            else:
+                if target is not None:
+                    raise VirtualLinuxError("head: demasiados operandos.")
+                target = arg
+                i += 1
+
+        if target is None:
+            raise VirtualLinuxError("head: se requiere un archivo.")
+        file_node = resolver.resolve_file(target, filesystem.cwd)
+        if file_node is None:
+            raise VirtualLinuxError(f"head: '{target}': No existe el archivo o directorio.")
+        lines = file_node.content.splitlines()
+        output = "\n".join(lines[:n])
+        return output, None, None, False
+
+    def _cmd_tail(self, args: list[_Token], filesystem: VirtualFilesystem, resolver: VirtualPathResolver):
+        n = 10
+        target = None
+        i = 0
+        while i < len(args):
+            arg = args[i].value
+            if arg == "-n":
+                if i + 1 >= len(args):
+                    raise VirtualLinuxError("tail: -n requiere un valor.")
+                try:
+                    n = int(args[i + 1].value)
+                    if n < 0:
+                        raise ValueError()
+                except ValueError:
+                    raise VirtualLinuxError("tail: valor de -n inválido.")
+                i += 2
+            elif arg.startswith("-") and arg != "-":
+                raise VirtualLinuxError(f"tail: opción '{arg}' no permitida.")
+            else:
+                if target is not None:
+                    raise VirtualLinuxError("tail: demasiados operandos.")
+                target = arg
+                i += 1
+
+        if target is None:
+            raise VirtualLinuxError("tail: se requiere un archivo.")
+        file_node = resolver.resolve_file(target, filesystem.cwd)
+        if file_node is None:
+            raise VirtualLinuxError(f"tail: '{target}': No existe el archivo o directorio.")
+        lines = file_node.content.splitlines()
+        output = "\n".join(lines[-n:]) if n > 0 else ""
+        return output, None, None, False
+
+    def _cmd_wc(self, args: list[_Token], filesystem: VirtualFilesystem, resolver: VirtualPathResolver):
+        options = set()
+        target = None
+        i = 0
+        while i < len(args):
+            arg = args[i].value
+            if arg.startswith("-") and arg != "-":
+                for opt in self._split_options(arg):
+                    if opt not in ALLOWED_OPTIONS["wc"]:
+                        raise VirtualLinuxError(f"wc: opción '{opt}' no permitida.")
+                    options.add(opt)
+            else:
+                if target is not None:
+                    raise VirtualLinuxError("wc: demasiados operandos.")
+                target = arg
+                i += 1
+
+        if target is None:
+            raise VirtualLinuxError("wc: se requiere un archivo.")
+        file_node = resolver.resolve_file(target, filesystem.cwd)
+        if file_node is None:
+            raise VirtualLinuxError(f"wc: '{target}': No existe el archivo o directorio.")
+        content = file_node.content
+        lines = content.splitlines()
+        words = len(content.split())
+        chars = len(content)
+        parts: list[str] = []
+        if "-l" in options or not options:
+            parts.append(str(len(lines)))
+        if "-w" in options or not options:
+            parts.append(str(words))
+        if "-c" in options or not options:
+            parts.append(str(chars))
+        if not options:
+            parts.append(target)
+        output = " ".join(parts)
+        return output, None, None, False
+
+    def _cmd_date(self, args: list[_Token], filesystem: VirtualFilesystem):
+        return _now_iso(), None, None, False
+
+    def _cmd_id(self, args: list[_Token], filesystem: VirtualFilesystem):
+        return "uid=1000(alumno) gid=1000(alumno) grupos=1000(alumno)", None, None, False
+
+    def _cmd_uname(self, args: list[_Token], filesystem: VirtualFilesystem):
+        return "Linux academyLab-virtual 5.15.0 #1 SMP Academia x86_64 GNU/Linux", None, None, False
+
+    def _cmd_stat(self, args: list[_Token], filesystem: VirtualFilesystem, resolver: VirtualPathResolver):
+        if len(args) != 1:
+            raise VirtualLinuxError("stat: se requiere un archivo o directorio.")
+        target = args[0].value
+        node = resolver.resolve(target, filesystem.cwd)
+        if node is None:
+            raise VirtualLinuxError(f"stat: no se puede acceder a '{target}': No existe el archivo o directorio.")
+        kind = "directorio" if isinstance(node, VirtualDirectory) else "archivo regular"
+        size = 4096 if isinstance(node, VirtualDirectory) else node.size
+        lines = [
+            f"  Archivo: {target}",
+            f"  Tamaño: {size}\tBloques: 0\tBloque de E/S: 4096\tarchivo {kind}",
+            f"Dispositivo: virtual\tNodo-i: 1\tEnlaces: 1",
+            f"Acceso: {(0o755 if isinstance(node, VirtualDirectory) else 0o644):o} ({'rwxr-xr-x' if isinstance(node, VirtualDirectory) else 'rw-r--r--'})  Uid: ( 1000/  alumno)   Gid: ( 1000/  alumno)",
+            f"Acceso: {node.created_at}",
+            f"Modificación: {node.modified_at}",
+            f"Cambio: {node.modified_at}",
+            f"  Creación: {node.created_at}",
+        ]
+        output = "\n".join(lines)
+        return output, None, None, False
+
+    def _cmd_df(self, args: list[_Token], filesystem: VirtualFilesystem):
+        total = MAX_TOTAL_BYTES
+        used = _total_size(filesystem.root)
+        available = total - used
+        percent = int((used / total) * 100) if total > 0 else 0
+        lines = [
+            "Sistema de archivos  Tamaño  Usado  Disponible Uso% Montado en",
+            f"virtual             {total:>7}  {used:>5}  {available:>10}  {percent}%  /",
+        ]
+        output = "\n".join(lines)
+        return output, None, None, False
+
+    def _cmd_du(self, args: list[_Token], filesystem: VirtualFilesystem, resolver: VirtualPathResolver):
+        target = args[0].value if args else "."
+        node = resolver.resolve(target, filesystem.cwd)
+        if node is None:
+            raise VirtualLinuxError(f"du: no se puede acceder a '{target}': No existe el archivo o directorio.")
+        total = _total_size(node)
+        output = f"{total}\t{target}"
         return output, None, None, False

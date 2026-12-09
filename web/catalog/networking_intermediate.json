@@ -1,0 +1,94 @@
+{
+  "id": "networking",
+  "title": "Redes",
+  "availability": "available",
+  "competency_id": "networking-intermediate-diagnostics",
+  "environment_required": false,
+  "modules": [
+    {
+      "id": "networking-intermediate-diagnostics",
+      "title": "Diagnóstico de fallas de conectividad multi-capa",
+      "objective": "Aplicar diagnóstico sistemático por capas (DNS → Transporte → TLS → HTTP) correlacionando evidencia sintética para aislar el componente fallido.",
+      "concepts": ["Diagnóstico por capas (DNS, TCP/UDP, TLS, HTTP)", "Patrones de fallo comunes", "Timeouts y reintentos", "Balanceadores y proxies", "Correlación temporal multi-capa", "Validación sin acceso a infraestructura"],
+      "explanation": [
+        "Este módulo integra Networking Básico (conceptos, IP, DNS, TCP/UDP, diagnóstico por evidencia) para diagnosticar fallas reales.",
+        "El diagnóstico sistemático sigue el orden de la pila: 1) DNS resuelve nombre → 2) TCP/UDP conecta puerto → 3) TLS handshake → 4) HTTP respuesta. Una falla en capa N impide probar capa N+1.",
+        "Patrones comunes: DNS NXDOMAIN (nombre inexistente), DNS timeout (servidor no responde), TCP SYN timeout (firewall/red), TCP RST (puerto cerrado), TLS handshake fail (certificado), HTTP 5xx (servidor), HTTP 4xx (cliente).",
+        "Timeouts: conectar (SYN), leer (data), idle. Reintentos con backoff exponencial distinguen fallo transitorio de persistente.",
+        "Balanceadores (ALB, NLB) añaden capa: health checks, target groups, stickiness. Un 502 en ALB ≠ fallo en target; puede ser health check fallando.",
+        "La correlación temporal une: log DNS (timestamp), captura TCP (SYN/SYN-ACK), handshake TLS (ClientHello/ServerHello), request HTTP. Ventana común ±5s.",
+        "Reutiliza: networking-support-basics (cliente/servidor, HTTP), networking-fundamentals (IP, puerto, protocolo), networking-ip-addressing (subredes), networking-dns-resolution (NXDOMAIN, timeout), networking-tcp-udp-ports (handshake, puerto sin respuesta), networking-diagnostics-evidence (etapas, códigos HTTP)."
+      ],
+      "worked_example": {
+        "title": "Aislar fallo: DNS OK, TCP OK, TLS OK, HTTP 502",
+        "steps": [
+          "Cliente reporta 'sitio no carga'. Evidencia: curl -v muestra 'Connected to 10.0.1.5 (10.0.1.5) port 443' → TLS handshake OK → 'HTTP/2 502'.",
+          "Capa 1 DNS: dig api.ejemplo.com → NOERROR, A 10.0.1.5. ✓ DNS resuelve.",
+          "Capa 2 TCP: nc -zv 10.0.1.5 443 → succeeded. ✓ Puerto accesible.",
+          "Capa 3 TLS: openssl s_client -connect 10.0.1.5:443 → Verify return code: 0. ✓ Certificado válido.",
+          "Capa 4 HTTP: 502 Bad Gateway. El balanceador recibió respuesta inválida del upstream.",
+          "Posibles causas del 502 (requieren investigación):\n  - Upstream caído o no responde (timeout).\n  - Upstream responde con HTTP malformado (headers inválidos, body truncado).\n  - Fallo de handshake TLS entre ALB y target (certificado, cipher).\n  - Reset de conexión (RST) por parte del target.\n  - Target tarda más que el timeout configurado en ALB.",
+          "Hipótesis de trabajo: upstream (servicio real) caído o health check fallando. No es DNS, ni red, ni TLS cliente-ALB, ni certificado cliente.",
+          "Siguiente paso: revisar logs del upstream (errores de aplicación, timeouts), health checks del balanceador, y configuración de timeout ALB→target."
+        ],
+        "result": "Diagnóstico por capas aísla el problema en upstream; lista causas posibles del 502; evita investigar DNS/red/TLS innecesariamente."
+      },
+      "guided_practice": {
+        "id": "networking-intermediate-guided-layered",
+        "type": "choice",
+        "title": "Identificar capa de fallo dada evidencia sintética",
+        "instructions": "Escenario sintético. Selecciona la capa donde se ubica la falla principal.",
+        "prompt": "Evidencia: (1) dig api.app.com → NXDOMAIN. (2) ping 10.0.1.5 → 0% packet loss. (3) nc -zv 10.0.1.5 443 → Connection refused. (4) curl https://api.app.com → Could not resolve host. ¿En qué capa iniciar investigación?",
+        "options": [
+          {"id": "dns", "label": "DNS: NXDOMAIN indica nombre inexistente; sin IP no hay TCP/TLS/HTTP"},
+          {"id": "tcp", "label": "TCP: Connection refused en puerto 443"},
+          {"id": "http", "label": "HTTP: curl falla con 'Could not resolve host'"}
+        ],
+        "correct_option": "dns",
+        "feedback_by_option": {
+          "dns": "Correcto: NXDOMAIN es fallo de resolución. Sin IP válida, las capas superiores no inician. El 'Connection refused' en nc usa IP directa (10.0.1.5), no el nombre.",
+          "tcp": "Incorrecto: nc probó IP directa; el fallo real del cliente es DNS (nombre no resuelve).",
+          "http": "Incorrecto: curl falla porque DNS no resuelve; HTTP nunca se intentó."
+        }
+      },
+      "independent_practice": {
+        "id": "networking-intermediate-independent-full-diagnosis",
+        "type": "incident_report",
+        "title": "Diagnóstico completo multi-capa",
+        "instructions": "Dada la evidencia, documenta capa afectada, hipótesis, evidencia y siguiente paso.",
+        "prompt": "Cliente reporta timeouts intermitentes en API. Evidencia: (1) DNS: dig ok, TTL 60s. (2) TCP: nc -zv ok 90%, timeout 10%. (3) TLS: handshake ok. (4) HTTP: 200 ok 85%, 504 Gateway Timeout 15%. (5) Logs ALB: 'target timeout' en 504s. (6) Target group: 2/3 targets healthy. Documenta.",
+        "fields": [
+          {"id": "affected_layer", "label": "Capa afectada principal", "type": "select", "options": [{"id": "dns", "label": "DNS"}, {"id": "tcp", "label": "Transporte (TCP)"}, {"id": "tls", "label": "TLS"}, {"id": "http", "label": "HTTP / Aplicación (upstream)"}]},
+          {"id": "hypothesis", "label": "Hipótesis principal", "type": "select", "options": [{"id": "target-overload", "label": "Targets sobrecargados (timeout en upstream)"}, {"id": "dns-flaky", "label": "DNS intermitente"}, {"id": "network-partition", "label": "Partición de red"}, {"id": "tls-renegotiation", "label": "Re-negociación TLS fallida"}]},
+          {"id": "evidence_support", "label": "Evidencia que respalda", "type": "textarea", "max_length": 300},
+          {"id": "evidence_missing", "label": "Evidencia faltante", "type": "textarea", "max_length": 300},
+          {"id": "next_step", "label": "Siguiente paso", "type": "select", "options": [{"id": "scale-targets", "label": "Escalar targets / revisar autoscaling"}, {"id": "check-dns", "label": "Investigar DNS"}, {"id": "check-firewall", "label": "Revisar firewall/SG"}, {"id": "check-tls", "label": "Revisar certificados"}]},
+          {"id": "summary", "label": "Resumen técnico", "type": "textarea", "max_length": 500}
+        ],
+        "accepted_answer": {"affected_layer": "http", "hypothesis": "target-overload", "next_step": "scale-targets"},
+        "required_terms": ["504", "target timeout", "healthy", "upstream", "timeout"],
+        "incorrect_feedback": "Revisa: DNS y TCP mayormente OK; TLS OK; HTTP 504 + 'target timeout' en ALB + targets healthy parcial = upstream sobrecargado. Capa: HTTP/aplicación."
+      },
+      "verification": "El informe se valida contra campos y términos. No se ejecutan pruebas de red reales.",
+      "common_errors": [
+        {"error": "Investigar HTTP antes de validar DNS/TCP", "cause": "Sin resolución y conectividad, HTTP no aplica.", "recovery": "Sigue orden: DNS → TCP → TLS → HTTP."},
+        {"error": "Atribuir 504 a red sin revisar logs ALB", "cause": "504 = timeout esperando upstream; no necesariamente red.", "recovery": "Lee logs del balanceador: 'target timeout' apunta a upstream."},
+        {"error": "Confundir health check passing con target sano", "cause": "Health check puede pasar pero target lento bajo carga.", "recovery": "Correlaciona health checks con latencia real y errores 5xx."},
+        {"error": "Asumir que timeout TCP = firewall", "cause": "Puede ser target caído, SG, NACL, o red.", "recovery": "Corrobora con SG, NACL, VPC flow logs antes de concluir."},
+        {"error": "Atribuir 502 a una única causa", "cause": "502 Bad Gateway tiene múltiples causas: timeout, respuesta malformada, TLS handshake fail, connection reset. No es solo 'no pudo conectar'.", "recovery": "Investiga logs del target y ALB para distinguir: timeout vs malformed response vs TLS fail vs RST."}
+      ],
+      "assessment": {
+        "id": "networking-intermediate-diagnostics-assessment",
+        "type": "conceptual",
+        "questions": [
+          {"id": "ni1", "prompt": "¿Cuál es el orden correcto de diagnóstico por capas?", "options": [{"id": "order", "label": "DNS → TCP/UDP → TLS → HTTP"}, {"id": "reverse", "label": "HTTP → TLS → TCP → DNS"}, {"id": "random", "label": "Cualquier orden; todas son independientes"}], "correct_option": "order", "feedback_by_option": {"order": "Correcto: cada capa depende de la anterior.", "reverse": "Invierte la dependencia.", "random": "El orden importa: fallo en capa N bloquea N+1."}},
+          {"id": "ni2", "prompt": "HTTP 502 en ALB puede indicar:", "options": [{"id": "multiple", "label": "Múltiples causas: timeout, respuesta inválida del target, fallo TLS handshake, connection reset"}, {"id": "target-conn", "label": "Solo que ALB no pudo establecer conexión con el target"}, {"id": "target-down", "label": "Target completamente caído"}], "correct_option": "multiple", "feedback_by_option": {"multiple": "Correcto: 502 Bad Gateway tiene varias causas según documentación AWS.", "target-conn": "Incompleto: es una causa posible, no la única.", "target-down": "Target caído suele dar 503 si health check falla."}},
+          {"id": "ni3", "prompt": "¿Qué significa 'target timeout' en logs de ALB?", "options": [{"id": "upstream-slow", "label": "El target (upstream) no respondió dentro del timeout configurado"}, {"id": "dns-timeout", "label": "ALB no pudo resolver DNS del target"}, {"id": "health-check", "label": "Health check superó timeout"}], "correct_option": "upstream-slow", "feedback_by_option": {"upstream-slow": "Correcto: target timeout = upstream no respondió a tiempo.", "dns-timeout": "ALB usa IPs de targets, no DNS por request.", "health-check": "Health check tiene su propio timeout y log."}},
+          {"id": "ni4", "prompt": "Una captura TCP muestra SYN enviado pero sin SYN-ACK. ¿Capa probable?", "options": [{"id": "tcp-firewall", "label": "Transporte: firewall, SG, NACL o target no escuchando"}, {"id": "dns", "label": "DNS: nombre no resuelve"}, {"id": "tls", "label": "TLS: certificado inválido"}], "correct_option": "tcp-firewall", "feedback_by_option": {"tcp-firewall": "Correcto: SYN sin SYN-ACK = paquete perdido o rechazado en red/host.", "dns": "DNS ya resolvió para obtener IP.", "tls": "TLS ocurre después de TCP handshake."}},
+          {"id": "ni5", "prompt": "¿Por qué correlacionar timestamps multi-capa?", "options": [{"id": "correlate", "label": "Vincular evento DNS, TCP handshake, TLS ClientHello y HTTP request en ventana común"}, {"id": "speed", "label": "Para que el diagnóstico sea más rápido"}, {"id": "compliance", "label": "Cumple normativa de auditoría"}], "correct_option": "correlate", "feedback_by_option": {"correlate": "Correcto: correlación temporal une la cadena causal.", "speed": "No es el objetivo principal.", "compliance": "Puede ser requisito, pero no la razón técnica."}}
+        ],
+        "review_topics": {"ni1": "Orden de diagnóstico por capas", "ni2": "Códigos HTTP 502 en ALB - causas múltiples", "ni3": "Target timeout en ALB", "ni4": "Análisis TCP handshake", "ni5": "Correlación temporal"}
+      }
+    }
+  ]
+}

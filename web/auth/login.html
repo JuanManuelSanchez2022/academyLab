@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <title>Iniciar sesión | academyLab</title>
+  <link rel="stylesheet" href="/assets/platform.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="academyLab, inicio">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <span>academyLab</span>
+    </a>
+  </header>
+
+  <main class="auth-page">
+    <div class="auth-card">
+      <h1>Iniciar sesión</h1>
+      <p class="auth-subtitle">Accede a tu cuenta para continuar aprendiendo.</p>
+
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="email">Correo electrónico</label>
+          <input type="email" id="email" name="email" required autocomplete="email" maxlength="254">
+          <span class="form-error" aria-live="polite"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Contraseña</label>
+          <div class="password-field">
+            <input type="password" id="password" name="password" required autocomplete="current-password">
+            <button type="button" class="password-toggle" aria-label="Mostrar/ocultar contraseña" aria-pressed="false">
+              <span class="eye-open" aria-hidden="true">👁</span>
+              <span class="eye-closed" aria-hidden="true" style="display:none;">🙈</span>
+            </button>
+          </div>
+          <span class="form-error" aria-live="polite"></span>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--full">Iniciar sesión</button>
+      </form>
+
+      <div class="auth-divider">
+        <span>o continuar con</span>
+      </div>
+
+      <div class="social-auth">
+        <button type="button" class="btn btn--social btn--google" id="google-login">
+          <span class="social-icon" aria-hidden="true">G</span>
+          Continuar con Google
+        </button>
+        <button type="button" class="btn btn--social btn--github" id="github-login">
+          <span class="social-icon" aria-hidden="true">GH</span>
+          Continuar con GitHub
+        </button>
+      </div>
+
+      <div class="auth-links">
+        <a href="/auth/forgot-password">¿Olvidaste tu contraseña?</a>
+        <span aria-hidden="true">·</span>
+        <a href="/auth/register">Crear cuenta</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand brand--footer" href="/">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <span>academyLab</span>
+    </a>
+    <p>Ruta local de formación técnica · <code>127.0.0.1</code></p>
+  </footer>
+
+  <script src="/auth/auth.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      auth.initLoginForm();
+    });
+  </script>
+</body>
+</html>

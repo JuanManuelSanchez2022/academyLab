@@ -459,13 +459,13 @@
     {
       "id": "linux-terminal-pilot",
       "title": "Terminal interactiva: navegación y archivos",
-      "objective": "Usar una terminal real de Ubuntu para navegar por el sistema de archivos, crear directorios y archivos, y verificar el resultado mediante evidencias comprobables.",
-      "concepts": ["Terminal interactiva", "Prompt de comandos", "Directorio de trabajo", "Creación de directorios y archivos", "Verificación de evidencias"],
+      "objective": "Usar una terminal virtual aislada para navegar por el sistema de archivos, crear directorios y archivos, y verificar el resultado mediante evidencias comprobables.",
+      "concepts": ["Terminal virtual interactiva", "Prompt de comandos", "Directorio de trabajo", "Creación de directorios y archivos", "Verificación de evidencias"],
       "explanation": [
-        "La terminal interactiva te permite escribir comandos directamente en Ubuntu y ver su salida en tiempo real.",
+        "La terminal virtual te permite escribir comandos directamente en un entorno aislado y ver su salida en tiempo real.",
         "Cada comando se ejecuta dentro de tu espacio aislado del curso. No puedes acceder a archivos de Windows ni salir del directorio asignado.",
         "Escribe un comando, presiona Enter y observa el resultado. El historial se conserva para que puedas revisar lo que hiciste.",
-        "Cuando hayas completado todas las tareas, presiona \"Validar ejercicio\" para que el sistema compruebe el estado real del workspace."
+        "Cuando hayas completado todas las tareas, presiona \"Validar ejercicio\" para que el sistema compruebe el estado del filesystem virtual."
       ],
       "worked_example": {
         "title": "Navegar y crear un archivo",
@@ -503,7 +503,7 @@
           {"type": "file", "path": "reportes/informe.txt", "not_empty": true}
         ]
       },
-      "verification": "El sistema comprueba el estado real del workspace en Ubuntu: que el directorio reportes existe y que contiene el archivo informe.txt. No basta con escribir los comandos; el resultado debe ser verificable.",
+      "verification": "El sistema comprueba el estado del filesystem virtual: que el directorio reportes existe y que contiene el archivo informe.txt. No basta con escribir los comandos; el resultado debe ser verificable.",
       "common_errors": [
         {"error": "Escribir los comandos sin ejecutarlos en la terminal.", "cause": "La validación revisa el estado real del sistema de archivos, no el historial de escritura.", "recovery": "Ejecuta cada comando en la terminal y confirma su salida antes de validar."},
         {"error": "Crear informe.txt fuera del directorio reportes.", "cause": "Si no ejecutaste cd reportes antes de touch, el archivo se creó en el lugar equivocado.", "recovery": "Ejecuta pwd para confirmar tu ubicación y vuelve a crear el archivo dentro de reportes."},

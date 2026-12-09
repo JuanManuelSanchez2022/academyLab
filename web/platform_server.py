@@ -22,6 +22,9 @@ from urllib.parse import parse_qs, urlparse
 
 import learning_service
 import progress_store
+import auth_store
+import auth_service
+import oauth_service
 from environment_adapters import Lab01EnvironmentAdapter, default_registry
 from environment_manager import EnvironmentSessionManager
 
@@ -38,8 +41,16 @@ CONFIG_FILE = WEB_DIR / "platform_config.json"
 LAB_SERVICE_NAME = "aws-lab-01"
 LEARNING_SESSION_COOKIE = "academylab_session"
 LEARNING_SESSION_MAX_AGE = 31536000
+AUTH_SESSION_COOKIE = "academylab_auth"
+AUTH_SESSION_MAX_AGE = 30 * 24 * 60 * 60  # 30 days
 STATIC_FILES = {
     "/": (WEB_DIR / "index.html", "text/html; charset=utf-8"),
+    "/auth/register": (WEB_DIR / "auth" / "register.html", "text/html; charset=utf-8"),
+    "/auth/login": (WEB_DIR / "auth" / "login.html", "text/html; charset=utf-8"),
+    "/auth/verify": (WEB_DIR / "auth" / "verify.html", "text/html; charset=utf-8"),
+    "/auth/forgot-password": (WEB_DIR / "auth" / "forgot.html", "text/html; charset=utf-8"),
+    "/auth/reset": (WEB_DIR / "auth" / "reset.html", "text/html; charset=utf-8"),
+    "/auth/resend-verification": (WEB_DIR / "auth" / "resend.html", "text/html; charset=utf-8"),
     "/profiles/cloud-production-support/": (
         WEB_DIR / "profiles" / "cloud-production-support.html",
         "text/html; charset=utf-8",
@@ -88,6 +99,7 @@ STATIC_FILES = {
     "/learning/project.js": (WEB_DIR / "learning" / "project.js", "text/javascript; charset=utf-8"),
     "/learning/progress.js": (WEB_DIR / "learning" / "progress.js", "text/javascript; charset=utf-8"),
     "/learning/common.js": (WEB_DIR / "learning" / "common.js", "text/javascript; charset=utf-8"),
+    "/auth/auth.js": (WEB_DIR / "auth" / "auth.js", "text/javascript; charset=utf-8"),
     "/course-data/basic_capstone_operations.csv": (
         WEB_DIR / "course_data" / "basic_capstone_operations.csv",
         "text/csv; charset=utf-8",
@@ -478,6 +490,20 @@ class Handler(BaseHTTPRequestHandler):
         )
         return learner_id, set_cookie
 
+    def _auth_session(self):
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            cookie = SimpleCookie()
+        session_cookie = cookie.get(AUTH_SESSION_COOKIE)
+        session_id = session_cookie.value if session_cookie else None
+        if session_id and re.fullmatch(r"[0-9a-f-]{36}", session_id):
+            session = auth_service.validate_session(session_id)
+            if session:
+                return session, None
+        return None, None
+
     def _read_json(self, limit=8192):
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -568,6 +594,13 @@ class Handler(BaseHTTPRequestHandler):
                 "port": PORT,
                 "lab_port": LAB_PORT,
             })
+            return
+        if path == "/api/auth/me":
+            session, _ = self._auth_session()
+            if not session:
+                self._send(401, {"ok": False, "error": "No autenticado."})
+                return
+            self._send(200, {"ok": True, "user": session})
             return
         if path == "/api/learning/session":
             try:
@@ -665,6 +698,155 @@ class Handler(BaseHTTPRequestHandler):
         if error:
             self._send(400, {"ok": False, "error": error}, origin if path in {"/api/lab/heartbeat", "/api/lab/leave"} else None)
             return
+
+        # Auth endpoints (public, no session required)
+        if path.startswith("/api/auth/"):
+            client_ip = self.client_address[0]
+            user_agent = self.headers.get("User-Agent", "")
+            try:
+                if path == "/api/auth/register":
+                    result = auth_service.register(
+                        payload.get("email", ""),
+                        payload.get("password", ""),
+                        payload.get("full_name", ""),
+                        client_ip,
+                    )
+                    set_cookie = result.pop("set_cookie", None)
+                    self._send(201, {"ok": True, "result": result}, set_cookie=set_cookie)
+                    return
+                elif path == "/api/auth/verify-email":
+                    result = auth_service.verify_email(payload.get("token", ""))
+                    self._send(200, {"ok": True, "result": result})
+                    return
+                elif path == "/api/auth/resend-verification":
+                    result = auth_service.resend_verification(payload.get("email", ""), client_ip)
+                    self._send(200, {"ok": True, "result": result})
+                    return
+                elif path == "/api/auth/login":
+                    result = auth_service.login(
+                        payload.get("email", ""),
+                        payload.get("password", ""),
+                        client_ip,
+                        user_agent,
+                    )
+                    set_cookie = result.pop("set_cookie", None)
+                    # Link anonymous learner to authenticated user
+                    learner_id, _ = self._learner_session()
+                    if learner_id and result.get("user_id"):
+                        try:
+                            auth_service.link_learner_to_user(result["user_id"], learner_id)
+                        except ValueError:
+                            pass  # Already linked to another user
+                    self._send(200, {"ok": True, "result": result}, set_cookie=set_cookie)
+                    return
+                elif path == "/api/auth/logout":
+                    # Get session from either auth cookie or payload
+                    session, _ = self._auth_session()
+                    session_id = session["session_id"] if session else payload.get("session_id")
+                    result = auth_service.logout(session_id)
+                    # Clear auth cookie
+                    clear_cookie = f"{AUTH_SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Secure; Max-Age=0"
+                    self._send(200, {"ok": True, "result": result}, set_cookie=clear_cookie)
+                    return
+                elif path == "/api/auth/forgot-password":
+                    result = auth_service.forgot_password(payload.get("email", ""), client_ip)
+                    self._send(200, {"ok": True, "result": result})
+                    return
+                elif path == "/api/auth/reset-password":
+                    result = auth_service.reset_password(payload.get("token", ""), payload.get("new_password", ""))
+                    self._send(200, {"ok": True, "result": result})
+                    return
+                elif path == "/api/auth/change-password":
+                    session, _ = self._auth_session()
+                    if not session:
+                        self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
+                        return
+                    result = auth_service.change_password(
+                        session["session_id"],
+                        payload.get("current_password", ""),
+                        payload.get("new_password", ""),
+                    )
+                    self._send(200, {"ok": True, "result": result})
+                    return
+                elif path == "/api/auth/google":
+                    url, state = oauth_service.get_google_auth_url()
+                    self._send(200, {"ok": True, "result": {"url": url, "state": state}})
+                    return
+                elif path == "/api/auth/github":
+                    url, state = oauth_service.get_github_auth_url()
+                    self._send(200, {"ok": True, "result": {"url": url, "state": state}})
+                    return
+                elif path == "/api/auth/google/callback":
+                    code = payload.get("code", "")
+                    state = payload.get("state", "")
+                    result = oauth_service.handle_google_callback(code, state)
+                    set_cookie = result.pop("set_cookie", None)
+                    # Link anonymous learner to authenticated user
+                    learner_id, _ = self._learner_session()
+                    if learner_id and result.get("user_id"):
+                        try:
+                            auth_service.link_learner_to_user(result["user_id"], learner_id)
+                        except ValueError:
+                            pass
+                    self._send(200, {"ok": True, "result": result}, set_cookie=set_cookie)
+                    return
+                elif path == "/api/auth/github/callback":
+                    code = payload.get("code", "")
+                    state = payload.get("state", "")
+                    result = oauth_service.handle_github_callback(code, state)
+                    set_cookie = result.pop("set_cookie", None)
+                    # Link anonymous learner to authenticated user
+                    learner_id, _ = self._learner_session()
+                    if learner_id and result.get("user_id"):
+                        try:
+                            auth_service.link_learner_to_user(result["user_id"], learner_id)
+                        except ValueError:
+                            pass
+                    self._send(200, {"ok": True, "result": result}, set_cookie=set_cookie)
+                    return
+                elif path == "/api/auth/identities":
+                    session, _ = self._auth_session()
+                    if not session:
+                        self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
+                        return
+                    identities = oauth_service.get_user_identities(session["user_id"])
+                    self._send(200, {"ok": True, "result": {"identities": identities}})
+                    return
+                elif path == "/api/auth/link/google":
+                    session, _ = self._auth_session()
+                    if not session:
+                        self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
+                        return
+                    url, state = oauth_service.get_google_auth_url(user_id=session["user_id"])
+                    self._send(200, {"ok": True, "result": {"url": url, "state": state}})
+                    return
+                elif path == "/api/auth/link/github":
+                    session, _ = self._auth_session()
+                    if not session:
+                        self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
+                        return
+                    url, state = oauth_service.get_github_auth_url(user_id=session["user_id"])
+                    self._send(200, {"ok": True, "result": {"url": url, "state": state}})
+                    return
+                elif path == "/api/auth/unlink":
+                    session, _ = self._auth_session()
+                    if not session:
+                        self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
+                        return
+                    provider = payload.get("provider", "")
+                    oauth_service.unlink_provider(session["user_id"], provider)
+                    self._send(200, {"ok": True, "result": {"message": f"{provider} desvinculado correctamente."}})
+                    return
+                else:
+                    self._send(404, {"ok": False, "error": "Endpoint de autenticación no encontrado."})
+                    return
+            except ValueError as exc:
+                self._send(400, {"ok": False, "error": str(exc)}, origin)
+                return
+            except Exception as exc:
+                print(f"[platform] auth API error: {exc}", flush=True)
+                self._send(500, {"ok": False, "error": "No se pudo completar la operación de autenticación."}, origin)
+                return
 
         if is_learning_request:
             learner_id, _ = self._learner_session()
@@ -850,6 +1032,7 @@ def main():
 
     learning_service.validate_catalog()
     progress_store.initialize()
+    auth_store.initialize()
     global _environment_manager
     registry = default_registry()
     registry.register(

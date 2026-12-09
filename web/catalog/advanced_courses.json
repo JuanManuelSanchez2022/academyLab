@@ -1,6 +1,510 @@
 {
   "schema_version": 1,
   "level_id": "advanced",
-  "courses": [],
-  "project": null
+  "courses": [
+    {
+      "id": "linux-advanced",
+      "title": "Linux Advanced",
+      "availability": "available",
+      "competency_id": "linux-advanced-diagnosis",
+      "environment_required": "linux",
+      "modules": [
+        {
+          "id": "linux-advanced-performance",
+          "title": "Diagnóstico de rendimiento y recursos",
+          "objective": "Diagnosticar problemas de rendimiento en sistemas Linux mediante análisis de CPU, memoria, disco y red, correlacionando múltiples fuentes de evidencia.",
+          "concepts": [
+            "Metodología USE avanzada",
+            "Análisis de saturación",
+            "Perfiles de carga",
+            "Correlación temporal",
+            "Escalamiento basado en evidencia"
+          ],
+          "explanation": [
+            "El diagnóstico de rendimiento requiere correlacionar múltiples señales: CPU, memoria, disco, red y procesos.",
+            "La metodología USE (Utilization, Saturation, Errors) se aplica a cada recurso de forma independiente y luego se correlacionan los resultados.",
+            "Sin acceso root, se utilizan herramientas de usuario: top, vmstat, iostat, ss, sar, y análisis de /proc.",
+            "Cada hallazgo debe documentarse como evidencia con timestamp, fuente y valor observado."
+          ],
+          "worked_example": "Un servicio responde lento. Se observa CPU al 95%, memoria estable, disco con espera alta. Se correlaciona con procesos en estado D (uninterruptible sleep). Hipótesis: cuello de botella en I/O. Se valida con iostat -x y análisis de /proc/[pid]/io.",
+          "guided_practice": "Analizar un escenario con CPU saturada y disco en espera. Identificar el proceso responsable y proponer mitigación.",
+          "independent_practice": "Diagnosticar un incidente de rendimiento con múltiples causas posibles. Documentar hipótesis, evidencia y conclusión.",
+          "verification": "El alumno debe identificar correctamente el recurso saturado y el proceso responsable, justificando con evidencia.",
+          "common_errors": [
+            "Concluir causa sin evidencia suficiente",
+            "Ignorar saturación de disco",
+            "No correlacionar timestamps"
+          ],
+          "assessment": {
+            "id": "linux-advanced-performance-assessment",
+            "type": "multiple_choice",
+            "questions": [
+              {
+                "id": "q1",
+                "prompt": "¿Qué indica un proceso en estado D (uninterruptible sleep)?",
+                "options": [
+                  "Está esperando I/O",
+                  "Está en ejecución",
+                  "Está detenido",
+                  "Está zombie"
+                ],
+                "correct_option": 0,
+                "feedback_by_option": [
+                  "Correcto: estado D indica espera de I/O",
+                  "Incorrecto",
+                  "Incorrecto",
+                  "Incorrecto"
+                ]
+              },
+              {
+                "id": "q2",
+                "prompt": "¿Cuál herramienta muestra estadísticas detalladas de disco?",
+                "options": [
+                  "top",
+                  "iostat -x",
+                  "ps aux",
+                  "df -h"
+                ],
+                "correct_option": 1,
+                "feedback_by_option": [
+                  "Incorrecto",
+                  "Correcto: iostat -x muestra métricas extendidas de I/O",
+                  "Incorrecto",
+                  "Incorrecto"
+                ]
+              }
+            ],
+            "review_topics": [
+              "Metodología USE",
+              "Análisis de I/O",
+              "Correlación de señales"
+            ]
+          }
+        },
+        {
+          "id": "linux-advanced-incident",
+          "title": "Gestión de incidentes complejos en Linux",
+          "objective": "Gestionar incidentes con múltiples causas posibles, aplicando metodología de investigación estructurada y documentación técnica.",
+          "concepts": [
+            "Investigación estructurada",
+            "Causas múltiples",
+            "Documentación de incidentes",
+            "Escalamiento",
+            "Post-mortem"
+          ],
+          "explanation": [
+            "Los incidentes complejos requieren una metodología estructurada: observar, hipotetizar, validar, documentar.",
+            "Cada hipótesis debe tener evidencia de soporte y evidencia en contra.",
+            "La documentación debe incluir timeline, evidencia, hipótesis, conclusión y acciones tomadas."
+          ],
+          "worked_example": "Un servidor web deja de responder. Se observa: proceso nginx activo pero sin workers, logs de error de memoria, OOM killer en dmesg. Hipótesis: OOM killer mató workers. Validación: correlación temporal entre dmesg y logs de nginx. Conclusión: memoria insuficiente bajo carga. Acción: aumentar límites y revisar leaks.",
+          "guided_practice": "Analizar un incidente con 3 hipótesis posibles. Eliminar las incorrectas con evidencia.",
+          "independent_practice": "Gestionar un incidente complejo completo: desde síntomas hasta documentación final.",
+          "verification": "El alumno debe producir una documentación de incidente con timeline, evidencia, hipótesis y conclusión.",
+          "common_errors": [
+            "Saltar a conclusiones sin evidencia",
+            "No documentar timeline",
+            "Ignorar hipótesis alternativas"
+          ],
+          "assessment": {
+            "id": "linux-advanced-incident-assessment",
+            "type": "multiple_choice",
+            "questions": [
+              {
+                "id": "q1",
+                "prompt": "¿Qué debe contener la documentación de un incidente?",
+                "options": [
+                  "Solo la causa raíz",
+                  "Timeline, evidencia, hipótesis y conclusión",
+                  "Solo las acciones tomadas",
+                  "Solo los logs"
+                ],
+                "correct_option": 1,
+                "feedback_by_option": [
+                  "Incorrecto",
+                  "Correcto",
+                  "Incorrecto",
+                  "Incorrecto"
+                ]
+              }
+            ],
+            "review_topics": [
+              "Metodología de investigación",
+              "Documentación de incidentes"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sql-advanced",
+      "title": "SQL Advanced",
+      "availability": "available",
+      "competency_id": "sql-advanced-optimization",
+      "environment_required": "sql",
+      "modules": [
+        {
+          "id": "sql-advanced-query-optimization",
+          "title": "Optimización de consultas y planes de ejecución",
+          "objective": "Analizar y optimizar consultas SQL mediante planes de ejecución, índices y análisis de rendimiento.",
+          "concepts": [
+            "Planes de ejecución",
+            "Índices y su uso",
+            "Análisis de costos",
+            "Optimización de joins",
+            "Estadísticas de tablas"
+          ],
+          "explanation": [
+            "EXPLAIN muestra el plan de ejecución de una consulta.",
+            "Los índices aceleran búsquedas pero tienen costo de mantenimiento.",
+            "Un seq scan en tabla grande puede indicar falta de índice.",
+            "La optimización requiere medir antes y después del cambio."
+          ],
+          "worked_example": "Una consulta tarda 30s. EXPLAIN muestra seq scan en tabla de 1M filas. Se crea índice en columna de filtro. Tiempo baja a 0.1s. Se verifica con EXPLAIN ANALYZE.",
+          "guided_practice": "Analizar un plan de ejecución y proponer un índice.",
+          "independent_practice": "Optimizar 3 consultas lentas documentando el antes/después.",
+          "verification": "El alumno debe proponer índices correctos y medir mejoras.",
+          "common_errors": [
+            "Crear índices sin analizar el plan",
+            "No medir antes/después",
+            "Ignorar estadísticas desactualizadas"
+          ],
+          "assessment": {
+            "id": "sql-advanced-optimization-assessment",
+            "type": "multiple_choice",
+            "questions": [
+              {
+                "id": "q1",
+                "prompt": "¿Qué comando muestra el plan de ejecución de una consulta?",
+                "options": [
+                  "DESCRIBE",
+                  "EXPLAIN",
+                  "SHOW PLAN",
+                  "ANALYZE"
+                ],
+                "correct_option": 1,
+                "feedback_by_option": [
+                  "Incorrecto",
+                  "Correcto: EXPLAIN muestra el plan",
+                  "Incorrecto",
+                  "Incorrecto"
+                ]
+              }
+            ],
+            "review_topics": [
+              "Planes de ejecución",
+              "Índices"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "aws-advanced",
+      "title": "AWS Advanced",
+      "availability": "available",
+      "competency_id": "aws-advanced-operations",
+      "environment_required": "aws",
+      "modules": [
+        {
+          "id": "aws-advanced-observability",
+          "title": "Observabilidad y correlación de eventos",
+          "objective": "Implementar observabilidad avanzada en AWS mediante CloudWatch, X-Ray y correlación de eventos entre servicios.",
+          "concepts": [
+            "CloudWatch Metrics/Logs",
+            "X-Ray tracing",
+            "Correlación de eventos",
+            "Alarmas compuestas",
+            "Dashboards"
+          ],
+          "explanation": [
+            "La observabilidad va más allá del monitoreo: permite entender el estado interno del sistema.",
+            "CloudWatch recopila métricas y logs. X-Ray traza requests entre servicios.",
+            "La correlación de eventos requiere timestamps consistentes y contexto compartido.",
+            "Las alarmas compuestas permiten detectar fallos complejos."
+          ],
+          "worked_example": "Un API Gateway retorna 500. CloudWatch muestra errores en Lambda. X-Ray muestra timeout en DynamoDB. Se correlaciona con métricas de throttling de DynamoDB. Causa: capacidad insuficiente.",
+          "guided_practice": "Correlacionar un fallo en CloudWatch con trazas de X-Ray.",
+          "independent_practice": "Diseñar un dashboard de observabilidad para un sistema distribuido.",
+          "verification": "El alumno debe identificar la causa raíz mediante correlación de métricas y trazas.",
+          "common_errors": [
+            "Mirar solo una métrica",
+            "No correlacionar timestamps",
+            "Ignorar throttling"
+          ],
+          "assessment": {
+            "id": "aws-advanced-observability-assessment",
+            "type": "multiple_choice",
+            "questions": [
+              {
+                "id": "q1",
+                "prompt": "¿Qué servicio de AWS permite trazar requests entre servicios?",
+                "options": [
+                  "CloudWatch",
+                  "X-Ray",
+                  "CloudTrail",
+                  "Config"
+                ],
+                "correct_option": 1,
+                "feedback_by_option": [
+                  "Incorrecto",
+                  "Correcto: X-Ray traza requests",
+                  "Incorrecto",
+                  "Incorrecto"
+                ]
+              }
+            ],
+            "review_topics": [
+              "Observabilidad",
+              "Correlación de eventos"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "networking-advanced",
+      "title": "Networking Advanced",
+      "availability": "available",
+      "competency_id": "networking-advanced-diagnosis",
+      "environment_required": "networking",
+      "modules": [
+        {
+          "id": "networking-advanced-connectivity",
+          "title": "Diagnóstico de conectividad compleja",
+          "objective": "Diagnosticar problemas de conectividad compleja mediante análisis de DNS, routing, latencia y correlación de fallos.",
+          "concepts": [
+            "DNS resolution",
+            "Routing y BGP",
+            "Latencia y jitter",
+            "Packet loss",
+            "Correlación de fallos"
+          ],
+          "explanation": [
+            "Los problemas de red complejos requieren analizar múltiples capas: DNS, routing, transporte y aplicación.",
+            "La correlación entre síntomas de aplicación y métricas de red es clave.",
+            "Las herramientas incluyen dig, traceroute, mtr, tcpdump (simulado) y análisis de logs."
+          ],
+          "worked_example": "Una aplicación falla intermitentemente. DNS resuelve correctamente. Traceroute muestra pérdida de paquetes en un hop. MTR confirma jitter alto. Se correlaciona con timeouts de la aplicación.",
+          "guided_practice": "Analizar un escenario con pérdida de paquetes y correlacionar con síntomas de aplicación.",
+          "independent_practice": "Diagnosticar un incidente de red complejo con múltiples hipótesis.",
+          "verification": "El alumno debe identificar el punto de fallo en la red y correlacionarlo con síntomas.",
+          "common_errors": [
+            "Mirar solo la aplicación",
+            "No verificar DNS",
+            "Ignorar pérdida intermitente"
+          ],
+          "assessment": {
+            "id": "networking-advanced-connectivity-assessment",
+            "type": "multiple_choice",
+            "questions": [
+              {
+                "id": "q1",
+                "prompt": "¿Qué herramienta combina traceroute y ping para análisis continuo?",
+                "options": [
+                  "dig",
+                  "mtr",
+                  "nslookup",
+                  "curl"
+                ],
+                "correct_option": 1,
+                "feedback_by_option": [
+                  "Incorrecto",
+                  "Correcto: mtr combina traceroute y ping",
+                  "Incorrecto",
+                  "Incorrecto"
+                ]
+              }
+            ],
+            "review_topics": [
+              "Diagnóstico de red",
+              "Correlación de fallos"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "python-advanced",
+      "title": "Python Advanced",
+      "availability": "available",
+      "competency_id": "python-advanced-automation",
+      "environment_required": "python",
+      "modules": [
+        {
+          "id": "python-advanced-automation",
+          "title": "Automatización operativa y procesamiento de datos",
+          "objective": "Desarrollar herramientas de automatización operativa en Python con manejo de errores, logging y procesamiento de datos.",
+          "concepts": [
+            "Automatización operativa",
+            "Manejo de errores",
+            "Logging estructurado",
+            "Procesamiento de datos",
+            "Diseño modular"
+          ],
+          "explanation": [
+            "La automatización operativa requiere código robusto con manejo de excepciones.",
+            "El logging estructurado facilita el diagnóstico en producción.",
+            "El procesamiento de datos debe ser eficiente y verificable.",
+            "El diseño modular permite reutilización y pruebas."
+          ],
+          "worked_example": "Un script procesa logs de servidor. Usa try/except para manejar archivos faltantes. Registra errores con logging. Procesa línea por línea para eficiencia. Genera resumen con métricas.",
+          "guided_practice": "Crear un script de procesamiento de logs con manejo de errores y logging.",
+          "independent_practice": "Desarrollar una herramienta de diagnóstico que procese datos y genere reportes.",
+          "verification": "El alumno debe producir código funcional con manejo de errores y logging.",
+          "common_errors": [
+            "No manejar excepciones",
+            "Logging sin estructura",
+            "Cargar todo en memoria"
+          ],
+          "assessment": {
+            "id": "python-advanced-automation-assessment",
+            "type": "multiple_choice",
+            "questions": [
+              {
+                "id": "q1",
+                "prompt": "¿Qué módulo de Python se usa para logging estructurado?",
+                "options": [
+                  "print",
+                  "logging",
+                  "sys",
+                  "os"
+                ],
+                "correct_option": 1,
+                "feedback_by_option": [
+                  "Incorrecto",
+                  "Correcto: logging proporciona logging estructurado",
+                  "Incorrecto",
+                  "Incorrecto"
+                ]
+              }
+            ],
+            "review_topics": [
+              "Automatización",
+              "Logging",
+              "Manejo de errores"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "production-support-advanced",
+      "title": "Production Support Advanced",
+      "availability": "available",
+      "competency_id": "production-support-advanced-incident",
+      "environment_required": "none",
+      "modules": [
+        {
+          "id": "production-support-advanced-incident-management",
+          "title": "Gestión de incidentes críticos y análisis de causa raíz",
+          "objective": "Gestionar incidentes críticos correlacionando infraestructura, aplicación, base de datos y red, produciendo informes técnicos.",
+          "concepts": [
+            "Gestión de incidentes críticos",
+            "Análisis de causa raíz",
+            "Correlación multi-capa",
+            "Informes técnicos",
+            "Continuidad operativa"
+          ],
+          "explanation": [
+            "Los incidentes críticos requieren coordinación técnica y comunicación clara.",
+            "El análisis de causa raíz busca la causa subyacente, no el síntoma.",
+            "La correlación multi-capa integra Linux, SQL, AWS, Networking y Python.",
+            "El informe técnico documenta el incidente, la investigación y la resolución."
+          ],
+          "worked_example": "Incidente: servicio de pagos caído. Se correlaciona: Linux (OOM killer), SQL (queries lentas), AWS (throttling DynamoDB), Networking (latencia alta). Causa raíz: capacidad insuficiente bajo pico de tráfico. Solución: auto-scaling + optimización de queries.",
+          "guided_practice": "Correlacionar un incidente entre 3 capas diferentes.",
+          "independent_practice": "Gestionar un incidente crítico completo con informe final.",
+          "verification": "El alumno debe producir un informe técnico con análisis de causa raíz.",
+          "common_errors": [
+            "Quedarse en el síntoma",
+            "No correlacionar capas",
+            "Informe sin evidencia"
+          ],
+          "assessment": {
+            "id": "production-support-advanced-incident-assessment",
+            "type": "multiple_choice",
+            "questions": [
+              {
+                "id": "q1",
+                "prompt": "¿Qué busca el análisis de causa raíz?",
+                "options": [
+                  "El síntoma visible",
+                  "La causa subyacente",
+                  "La solución rápida",
+                  "El responsable"
+                ],
+                "correct_option": 1,
+                "feedback_by_option": [
+                  "Incorrecto",
+                  "Correcto: causa raíz busca la causa subyacente",
+                  "Incorrecto",
+                  "Incorrecto"
+                ]
+              }
+            ],
+            "review_topics": [
+              "Gestión de incidentes",
+              "Análisis de causa raíz"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "project": {
+    "id": "advanced-integration-project",
+    "title": "Proyecto Integrador Advanced",
+    "description": "Investigar un incidente complejo con información distribuida entre Linux, SQL, AWS, Networking y Python.",
+    "modules_required": [
+      "linux-advanced-performance",
+      "sql-advanced-query-optimization",
+      "aws-advanced-observability",
+      "networking-advanced-connectivity",
+      "python-advanced-automation",
+      "production-support-advanced-incident-management"
+    ],
+    "assessment": {
+      "id": "advanced-integration-project-assessment",
+      "type": "project",
+      "questions": [
+        {
+          "id": "p1",
+          "prompt": "Describe el incidente y sus síntomas observados.",
+          "type": "text",
+          "min_length": 50
+        },
+        {
+          "id": "p2",
+          "prompt": "Identifica las fuentes de evidencia utilizadas.",
+          "type": "text",
+          "min_length": 50
+        },
+        {
+          "id": "p3",
+          "prompt": "Formula al menos dos hipótesis y evalúalas.",
+          "type": "text",
+          "min_length": 100
+        },
+        {
+          "id": "p4",
+          "prompt": "Determina la causa raíz y justifica.",
+          "type": "text",
+          "min_length": 100
+        },
+        {
+          "id": "p5",
+          "prompt": "Propón una solución y documenta el informe técnico.",
+          "type": "text",
+          "min_length": 100
+        }
+      ],
+      "review_topics": [
+        "Investigación",
+        "Correlación",
+        "Causa raíz",
+        "Documentación"
+      ]
+    }
+  }
 }
