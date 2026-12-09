@@ -17,6 +17,7 @@ from argon2 import PasswordHasher
 
 import auth_store
 import progress_store
+import email_service
 
 # Import progress_store to access learner_profile table for migrations
 # This avoids circular imports while allowing us to update learner_profile
@@ -45,7 +46,13 @@ _rate_limit_reset_request = {}
 
 
 def link_learner_to_user(user_id: str, learner_id: str) -> dict:
-    """Link an anonymous learner profile to an authenticated user account."""
+    """Link an anonymous learner profile to an authenticated user account.
+
+    Rules:
+    - If learner_profile is unlinked (user_id IS NULL), link it to user_id.
+    - If already linked to the same user_id, do nothing (idempotent).
+    - If already linked to a different user_id, raise ValueError (no cross-account).
+    """
     import progress_store
     with progress_store._lock, progress_store._transaction() as conn:
         learner = conn.execute(
@@ -70,21 +77,10 @@ def link_learner_to_user(user_id: str, learner_id: str) -> dict:
         elif current_user == user_id:
             return {"linked": False, "already_linked": True, "learner_id": learner_id, "user_id": user_id}
         else:
-            raise ValueError("Este perfil educativo ya está asociado a otra cuenta.")
+            raise ValueError("Este perfil educativo ya esta asociado a otra cuenta.")
 
 
-def get_learner_id_for_user(user_id: str):
-    """Get the learner_id associated with a user account."""
-    import progress_store
-    with progress_store._lock, progress_store._transaction() as conn:
-        row = conn.execute(
-            "SELECT learner_id FROM learner_profile WHERE user_id = ?",
-            (user_id,),
-        ).fetchone()
-        return row["learner_id"] if row else None
 
-
-def get_learner_id_for_user(user_id: str) -> str | None:
     """Get the learner_id associated with a user account."""
     import progress_store
     with progress_store._lock, progress_store._transaction() as conn:
@@ -133,6 +129,16 @@ def get_learner_id_for_user(user_id: str) -> str | None:
             raise ValueError("Este perfil educativo ya está asociado a otra cuenta.")
 
 
+
+def get_learner_id_for_user(user_id: str) -> str | None:
+    """Get the learner_id associated with a user account."""
+    import progress_store
+    with progress_store._lock, progress_store._transaction() as conn:
+        row = conn.execute(
+            "SELECT learner_id FROM learner_profile WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        return row["learner_id"] if row else None
 def _normalize_email(email: str) -> str:
     return email.strip().lower()
 

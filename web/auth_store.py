@@ -95,7 +95,7 @@ def initialize():
             CREATE TABLE IF NOT EXISTS user_sessions (
                 session_id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL REFERENCES users(user_id),
-                learner_id TEXT REFERENCES learner_profile(learner_id),
+                learner_id TEXT,
                 created_at TEXT NOT NULL,
                 last_seen_at TEXT NOT NULL,
                 expires_at TEXT NOT NULL,

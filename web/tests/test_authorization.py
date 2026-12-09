@@ -3,6 +3,7 @@
 import pytest
 import tempfile
 import os
+os.environ['ACADEMYLAB_DEV_MODE'] = '1'
 import sys
 from pathlib import Path
 
@@ -48,6 +49,7 @@ def test_authenticated_no_enrollment_denied(temp_db):
 def test_valid_enrollment_allowed(temp_db):
     r = auth_service.register("u@test.com", "SecurePass123!", "User")
     uid = r["user_id"]
+    auth_service.verify_email(r["dev_verification_token"])
     enrollment_service.create_free_enrollment(uid, None, "course-1")
     assert authorization_service.can_access(uid, "course-1")["allowed"] is True
 

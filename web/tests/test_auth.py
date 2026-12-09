@@ -3,6 +3,7 @@
 import pytest
 import tempfile
 import os
+os.environ['ACADEMYLAB_DEV_MODE'] = '1'
 import sys
 from pathlib import Path
 

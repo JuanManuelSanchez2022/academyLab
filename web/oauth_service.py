@@ -28,17 +28,20 @@ def _generate_state():
     return secrets.token_urlsafe(32)
 
 
-def _store_state(state, provider, redirect_uri=None, user_id=None):
+def _store_state(state, provider, redirect_uri=None, user_id=None, browser_id=None):
+    if browser_id is None:
+        raise ValueError("browser_id es obligatorio para crear un state OAuth.")
     _oauth_states[state] = {
         "provider": provider,
         "created_at": _now(),
         "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
-        "user_id": user_id,  # For account linking
+        "user_id": user_id,
         "redirect_uri": redirect_uri,
+        "browser_id": browser_id,
     }
 
 
-def _validate_state(state):
+def _validate_state(state, browser_id=None):
     if state not in _oauth_states:
         return None
     entry = _oauth_states[state]
@@ -47,30 +50,38 @@ def _validate_state(state):
     if datetime.now(timezone.utc) > expires:
         del _oauth_states[state]
         return None
+    # Check browser binding (mandatory)
+    stored_browser = entry.get("browser_id")
+    if stored_browser is None:
+        del _oauth_states[state]
+        return None
+    if browser_id is None or stored_browser != browser_id:
+        del _oauth_states[state]
+        return None
     return entry
 
 
-def _consume_state(state):
-    entry = _validate_state(state)
+def _consume_state(state, browser_id=None):
+    entry = _validate_state(state, browser_id)
     if entry:
         del _oauth_states[state]
     return entry
 
 
-def get_google_auth_url(user_id=None):
+def get_google_auth_url(browser_id, user_id=None):
     state = _generate_state()
-    _store_state(state, "google", user_id=user_id)
+    _store_state(state, "google", user_id=user_id, browser_id=browser_id)
     return google_oauth.get_authorization_url(state)
 
 
-def get_github_auth_url(user_id=None):
+def get_github_auth_url(browser_id, user_id=None):
     state = _generate_state()
-    _store_state(state, "github", user_id=user_id)
+    _store_state(state, "github", user_id=user_id, browser_id=browser_id)
     return github_oauth.get_authorization_url(state)
 
 
-def handle_google_callback(code, state):
-    state_entry = _consume_state(state)
+def handle_google_callback(code, state, browser_id):
+    state_entry = _consume_state(state, browser_id)
     if not state_entry or state_entry["provider"] != "google":
         raise ValueError("Estado OAuth inválido o expirado.")
 
@@ -133,8 +144,8 @@ def handle_google_callback(code, state):
     }
 
 
-def handle_github_callback(code, state):
-    state_entry = _consume_state(state)
+def handle_github_callback(code, state, browser_id):
+    state_entry = _consume_state(state, browser_id)
     if not state_entry or state_entry["provider"] != "github":
         raise ValueError("Estado OAuth inválido o expirado.")
 

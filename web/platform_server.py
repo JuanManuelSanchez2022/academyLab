@@ -449,6 +449,9 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def _local_request(self):
+        env = os.environ.get("ACADEMYLAB_ENV", "development")
+        if env == "production":
+            return True
         if self.client_address[0] != "127.0.0.1":
             return False
         host = self.headers.get("Host", "").split(":", 1)[0].strip("[]").lower()
@@ -458,6 +461,11 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin is None:
             return None
+        env = os.environ.get("ACADEMYLAB_ENV", "development")
+        if env == "production":
+            allowed_origins = os.environ.get("ACADEMYLAB_ALLOWED_ORIGINS", "")
+            allowed = {o.strip() for o in allowed_origins.split(",") if o.strip()}
+            return origin if origin in allowed else False
         allowed = {
             f"http://{hostname}:{port}"
             for hostname in (HOST, "localhost")
@@ -691,12 +699,20 @@ class Handler(BaseHTTPRequestHandler):
         if is_learning_request and origin is None:
             self._send(403, {"ok": False, "error": "La API de aprendizaje requiere un origen local válido."})
             return
-        if is_learning_request and not self.headers.get("Content-Type", "").lower().startswith("application/json"):
-            self._send(415, {"ok": False, "error": "La API de aprendizaje requiere Content-Type application/json."})
-            return
         payload, error = self._read_json()
         if error:
             self._send(400, {"ok": False, "error": error}, origin if path in {"/api/lab/heartbeat", "/api/lab/leave"} else None)
+            return
+
+        # Content-Type strict: all state-changing endpoints require application/json
+        content_type = self.headers.get("Content-Type", "").lower()
+        if not content_type.startswith("application/json"):
+            self._send(415, {"ok": False, "error": "Content-Type application/json requerido."}, origin)
+            return
+
+        # Origin required for all state-changing endpoints (reject Origin=None)
+        if origin is None:
+            self._send(403, {"ok": False, "error": "Origen requerido."}, None)
             return
 
         # Auth endpoints (public, no session required)
@@ -769,17 +785,20 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, {"ok": True, "result": result})
                     return
                 elif path == "/api/auth/google":
-                    url, state = oauth_service.get_google_auth_url()
+                    learner_id, _ = self._learner_session(create=True)
+                    url, state = oauth_service.get_google_auth_url(browser_id=learner_id)
                     self._send(200, {"ok": True, "result": {"url": url, "state": state}})
                     return
                 elif path == "/api/auth/github":
-                    url, state = oauth_service.get_github_auth_url()
+                    learner_id, _ = self._learner_session(create=True)
+                    url, state = oauth_service.get_github_auth_url(browser_id=learner_id)
                     self._send(200, {"ok": True, "result": {"url": url, "state": state}})
                     return
                 elif path == "/api/auth/google/callback":
                     code = payload.get("code", "")
                     state = payload.get("state", "")
-                    result = oauth_service.handle_google_callback(code, state)
+                    learner_id, _ = self._learner_session(create=True)
+                    result = oauth_service.handle_google_callback(code, state, browser_id=learner_id)
                     set_cookie = result.pop("set_cookie", None)
                     # Link anonymous learner to authenticated user
                     learner_id, _ = self._learner_session()
@@ -793,7 +812,8 @@ class Handler(BaseHTTPRequestHandler):
                 elif path == "/api/auth/github/callback":
                     code = payload.get("code", "")
                     state = payload.get("state", "")
-                    result = oauth_service.handle_github_callback(code, state)
+                    learner_id, _ = self._learner_session(create=True)
+                    result = oauth_service.handle_github_callback(code, state, browser_id=learner_id)
                     set_cookie = result.pop("set_cookie", None)
                     # Link anonymous learner to authenticated user
                     learner_id, _ = self._learner_session()
@@ -817,7 +837,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not session:
                         self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
                         return
-                    url, state = oauth_service.get_google_auth_url(user_id=session["user_id"])
+                    learner_id, _ = self._learner_session(create=True)
+                    url, state = oauth_service.get_google_auth_url(user_id=session["user_id"], browser_id=learner_id)
                     self._send(200, {"ok": True, "result": {"url": url, "state": state}})
                     return
                 elif path == "/api/auth/link/github":
@@ -825,7 +846,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not session:
                         self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
                         return
-                    url, state = oauth_service.get_github_auth_url(user_id=session["user_id"])
+                    learner_id, _ = self._learner_session(create=True)
+                    url, state = oauth_service.get_github_auth_url(user_id=session["user_id"], browser_id=learner_id)
                     self._send(200, {"ok": True, "result": {"url": url, "state": state}})
                     return
                 elif path == "/api/auth/unlink":

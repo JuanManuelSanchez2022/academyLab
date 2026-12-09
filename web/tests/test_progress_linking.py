@@ -3,6 +3,7 @@
 import pytest
 import tempfile
 import os
+os.environ['ACADEMYLAB_DEV_MODE'] = '1'
 import sys
 from pathlib import Path
 
@@ -140,7 +141,7 @@ def test_cross_account_rejection(temp_db):
     before = count_progress(temp_db, learner_id)
 
     # Try to link to user2 - should fail
-    with pytest.raises(ValueError, match="ya está asociado"):
+    with pytest.raises(ValueError, match="asociado a otra"):
         auth_service.link_learner_to_user(user2_id, learner_id)
 
     after = count_progress(temp_db, learner_id)
