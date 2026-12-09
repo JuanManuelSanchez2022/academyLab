@@ -46,7 +46,7 @@ def initialize():
             CREATE TABLE IF NOT EXISTS users (
                 user_id TEXT PRIMARY KEY,
                 email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
+                password_hash TEXT,
                 full_name TEXT,
                 role TEXT NOT NULL DEFAULT 'student' CHECK(role IN ('student','admin')),
                 status TEXT NOT NULL DEFAULT 'pending_verification' CHECK(status IN ('pending_verification','active','suspended','disabled')),
@@ -72,6 +72,25 @@ def initialize():
             );
             CREATE INDEX IF NOT EXISTS user_identities_user_idx ON user_identities(user_id);
             CREATE INDEX IF NOT EXISTS user_identities_provider_idx ON user_identities(provider, provider_user_id);
+
+            CREATE TABLE IF NOT EXISTS enrollments (
+                enrollment_id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(user_id),
+                learner_id TEXT,
+                course_id TEXT NOT NULL,
+                level_id TEXT NOT NULL DEFAULT 'basic',
+                enrollment_type TEXT NOT NULL CHECK(enrollment_type IN ('free', 'paid', 'admin_grant')),
+                status TEXT NOT NULL CHECK(status IN ('active', 'expired', 'revoked', 'pending')),
+                created_at TEXT NOT NULL,
+                starts_at TEXT NOT NULL,
+                expires_at TEXT,
+                revoked_at TEXT,
+                revoked_reason TEXT,
+                payment_order_id TEXT
+            );
+            CREATE INDEX IF NOT EXISTS enrollments_user_course_idx ON enrollments(user_id, course_id, level_id);
+            CREATE INDEX IF NOT EXISTS enrollments_status_idx ON enrollments(status);
+            CREATE INDEX IF NOT EXISTS enrollments_expires_idx ON enrollments(expires_at);
 
             CREATE TABLE IF NOT EXISTS user_sessions (
                 session_id TEXT PRIMARY KEY,

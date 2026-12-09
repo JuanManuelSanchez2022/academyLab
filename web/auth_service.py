@@ -424,8 +424,16 @@ def validate_session(session_id: str) -> dict | None:
         if row["revoked_at"]:
             return None
 
-        if datetime.fromisoformat(row["expires_at"].replace("Z", "+00:00")) < datetime.now(timezone.utc):
-            return None
+        expires = row["expires_at"]
+        if expires:
+            try:
+                expires_dt = datetime.fromisoformat(expires.replace("Z", "+00:00"))
+                if expires_dt.tzinfo is None:
+                    expires_dt = expires_dt.replace(tzinfo=timezone.utc)
+                if expires_dt < datetime.now(timezone.utc):
+                    return None
+            except ValueError:
+                return None
 
         if row["status"] != "active":
             return None
