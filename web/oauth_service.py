@@ -28,7 +28,7 @@ def _generate_state():
     return secrets.token_urlsafe(32)
 
 
-def _store_state(state, provider, redirect_uri=None, user_id=None, browser_id=None):
+def _store_state(state, provider, redirect_uri=None, user_id=None, browser_id=None, linking_session_id=None):
     if browser_id is None:
         raise ValueError("browser_id es obligatorio para crear un state OAuth.")
     _oauth_states[state] = {
@@ -38,6 +38,7 @@ def _store_state(state, provider, redirect_uri=None, user_id=None, browser_id=No
         "user_id": user_id,
         "redirect_uri": redirect_uri,
         "browser_id": browser_id,
+        "linking_session_id": linking_session_id,
     }
 
 
@@ -68,22 +69,33 @@ def _consume_state(state, browser_id=None):
     return entry
 
 
-def get_google_auth_url(browser_id, user_id=None):
+def get_google_auth_url(browser_id, user_id=None, linking_session_id=None):
     state = _generate_state()
-    _store_state(state, "google", user_id=user_id, browser_id=browser_id)
+    _store_state(state, "google", user_id=user_id, browser_id=browser_id, linking_session_id=linking_session_id)
     return google_oauth.get_authorization_url(state)
 
 
-def get_github_auth_url(browser_id, user_id=None):
+def get_github_auth_url(browser_id, user_id=None, linking_session_id=None):
     state = _generate_state()
-    _store_state(state, "github", user_id=user_id, browser_id=browser_id)
+    _store_state(state, "github", user_id=user_id, browser_id=browser_id, linking_session_id=linking_session_id)
     return github_oauth.get_authorization_url(state)
 
 
-def handle_google_callback(code, state, browser_id):
+def handle_google_callback(code, state, browser_id, auth_session=None):
     state_entry = _consume_state(state, browser_id)
     if not state_entry or state_entry["provider"] != "google":
         raise ValueError("Estado OAuth inválido o expirado.")
+
+    # Account linking: revalidate the original session
+    linking_user_id = state_entry.get("user_id")
+    linking_session_id = state_entry.get("linking_session_id")
+    if linking_user_id:
+        if not auth_session:
+            raise ValueError("Sesión de vinculación expirada. Inicie sesión nuevamente.")
+        if auth_session["user_id"] != linking_user_id:
+            raise ValueError("La sesión no corresponde al usuario que inició la vinculación.")
+        if auth_session["session_id"] != linking_session_id:
+            raise ValueError("La sesión ha sido revocada o expirada.")
 
     token = google_oauth.exchange_code_for_token(code, state)
     id_token = token.get("id_token")
@@ -107,7 +119,7 @@ def handle_google_callback(code, state, browser_id):
         email=email,
         email_verified=email_verified,
         full_name=full_name,
-        linking_user_id=state_entry.get("user_id"),
+        linking_user_id=linking_user_id,
     )
 
     # Create session
@@ -141,13 +153,25 @@ def handle_google_callback(code, state, browser_id):
         "full_name": user.get("full_name"),
         "role": user.get("role", "student"),
         "set_cookie": set_cookie,
+        "is_linking": bool(linking_user_id),
     }
 
 
-def handle_github_callback(code, state, browser_id):
+def handle_github_callback(code, state, browser_id, auth_session=None):
     state_entry = _consume_state(state, browser_id)
     if not state_entry or state_entry["provider"] != "github":
         raise ValueError("Estado OAuth inválido o expirado.")
+
+    # Account linking: revalidate the original session
+    linking_user_id = state_entry.get("user_id")
+    linking_session_id = state_entry.get("linking_session_id")
+    if linking_user_id:
+        if not auth_session:
+            raise ValueError("Sesión de vinculación expirada. Inicie sesión nuevamente.")
+        if auth_session["user_id"] != linking_user_id:
+            raise ValueError("La sesión no corresponde al usuario que inició la vinculación.")
+        if auth_session["session_id"] != linking_session_id:
+            raise ValueError("La sesión ha sido revocada o expirada.")
 
     token = github_oauth.exchange_code_for_token(code, state)
     access_token = token.get("access_token")
@@ -171,7 +195,7 @@ def handle_github_callback(code, state, browser_id):
         email=email,
         email_verified=email_verified,
         full_name=full_name,
-        linking_user_id=state_entry.get("user_id"),
+        linking_user_id=linking_user_id,
     )
 
     # Create session
@@ -204,6 +228,7 @@ def handle_github_callback(code, state, browser_id):
         "full_name": user.get("full_name"),
         "role": user.get("role", "student"),
         "set_cookie": set_cookie,
+        "is_linking": bool(linking_user_id),
     }
 
 

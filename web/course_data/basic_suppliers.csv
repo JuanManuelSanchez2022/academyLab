@@ -1,0 +1,4 @@
+id_proveedor,nombre,ciudad,activo
+S-3001,TechDist,Madrid,1
+S-3002,DistriPC,Barcelona,1
+S-3003,Periféricos,Valencia,0

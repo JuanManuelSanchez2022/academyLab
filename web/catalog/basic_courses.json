@@ -74,6 +74,291 @@
               "s5": "Filtrado de grupos con HAVING"
             }
           }
+        },
+        {
+          "id": "sql-relational-foundations",
+          "title": "Fundamentos relacionales: tablas, columnas y claves",
+          "objective": "Explicar cómo se organiza una base de datos relacional, distinguir tipos de datos y claves, y aplicar restricciones de integridad en consultas de solo lectura.",
+          "concepts": ["Base relacional", "Tabla, columna, fila", "Tipo de dato", "Clave primaria", "Clave foránea", "Integridad referencial", "NULL como ausencia"],
+          "explanation": [
+            "Una base de datos relacional organiza la información en tablas relacionadas. Cada fila es un registro; cada columna es un atributo con un tipo definido (texto, número, fecha, booleano).",
+            "La clave primaria identifica de forma única cada fila de una tabla. La clave foránea enlaza filas de dos tablas y garantiza que el valor referenciado existe en la tabla destino.",
+            "NULL representa un valor ausente o desconocido. No es cero, no es texto vacío y no se compara con el operador =. Para comprobar NULL se usan IS NULL o IS NOT NULL.",
+            "La integridad referencial impide que una clave foránea apunte a una fila inexistente, evitando huérfanos en consultas que cruzan tablas.",
+            "Las prácticas usan tablas sintéticas de clientes, productos, proveedores, pedidos e inventario en SQLite de solo lectura. No se escriben datos reales ni se conecta a servicios externos."
+          ],
+          "worked_example": {
+            "title": "Identificar claves en una tabla",
+            "steps": [
+              "La tabla customers usa id_cliente como clave primaria: cada valor es único y no nulo.",
+              "La tabla orders usa id_pedido como clave primaria e id_cliente como clave foránea hacia customers.",
+              "Una consulta que une orders con customers por id_cliente respeta la integridad referencial porque cada id_cliente en orders existe en customers.",
+              "Si una fila de orders tuviera un id_cliente que no existe en customers, la integridad referencial estaría rota y el JOIN no devolvería esa fila."
+            ],
+            "result": "Se identifican clave primaria y foránea y se entiende su rol en la integridad de los datos."
+          },
+          "guided_practice": {
+            "id": "sql-relational-guided-pk",
+            "type": "sql_query",
+            "title": "Verificar clave primaria en customers",
+            "instructions": "Escribe una consulta que confirme que cada id_cliente es único.",
+            "prompt": "Tabla customers(id_cliente, nombre, segmento, fecha_alta, ciudad). Agrupa por id_cliente y cuenta cuántas filas hay por cada valor.",
+            "validator": "sql_relational_pk_unique",
+            "example_query": "SELECT id_cliente, COUNT(*) AS cantidad FROM customers GROUP BY id_cliente ORDER BY id_cliente;"
+          },
+            "independent_practice": {
+            "id": "sql-relational-independent-fk",
+            "type": "sql_query",
+            "title": "Detectar datos faltantes en elementos de pedido",
+            "instructions": "Identifica los elementos de pedido cuya cantidad no fue registrada.",
+            "prompt": "Tabla order_items(id_item, id_pedido, id_producto, cantidad). Devuelve id_item, id_pedido e id_producto donde cantidad sea NULL, ordenados por id_item.",
+            "validator": "sql_data_quality",
+            "example_query": "SELECT id_item, id_pedido, id_producto FROM order_items WHERE cantidad IS NULL ORDER BY id_item;"
+          },
+          "verification": "El motor ejecuta cada consulta en SQLite de solo lectura sobre tablas sintéticas y compara el resultado esperado. No se permite escritura.",
+          "common_errors": [
+            {"error": "Usar = NULL para comparar valores ausentes.", "cause": "NULL no se compara con operadores ordinarios.", "recovery": "Usa IS NULL o IS NOT NULL."},
+            {"error": "Suponer que todas las claves foráneas tienen coincidencia.", "cause": "Una clave foránea puede apuntar a una fila inexistente si la integridad no está garantizada.", "recovery": "Usa LEFT JOIN y filtra con IS NULL para detectar huérfanos."}
+          ],
+          "assessment": {
+            "id": "sql-relational-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "r1", "prompt": "¿Qué garantiza una clave primaria en una tabla?", "options": [{"id": "unique", "label": "Que cada fila sea identificable de forma única"}, {"id": "null", "label": "Que todas las filas tengan valores nulos"}, {"id": "copy", "label": "Que se puedan duplicar filas"}], "correct_option": "unique", "feedback_by_option": {"unique": "Correcto: la clave primaria identifica cada fila de forma única.", "null": "La clave primaria no puede ser NULL.", "copy": "Una clave primaria prohíbe duplicados."}},
+              {"id": "r2", "prompt": "¿Qué es una clave foránea?", "options": [{"id": "reference", "label": "Una columna que referencia la clave primaria de otra tabla"}, {"id": "copy", "label": "Una copia de la clave primaria en la misma tabla"}, {"id": "index", "label": "Un índice sin restricciones"}], "correct_option": "reference", "feedback_by_option": {"reference": "Correcto: la clave foránea establece una relación entre tablas.", "copy": "No es una copia, es una referencia.", "index": "Un índice acelera búsquedas pero no establece integridad relacional."}},
+              {"id": "r3", "prompt": "¿Cómo se comprueba que una columna tiene valor ausente?", "options": [{"id": "isnull", "label": "columna IS NULL"}, {"id": "equal", "label": "columna = NULL"}, {"id": "empty", "label": "columna = ''"}], "correct_option": "isnull", "feedback_by_option": {"isnull": "Correcto: IS NULL detecta ausencia.", "equal": "columna = NULL nunca es verdadero en SQL estándar.", "empty": "Una cadena vacía es un valor, no NULL."}},
+              {"id": "r4", "prompt": "¿Qué columnas usa una clave foránea para relacionar dos tablas?", "options": [{"id": "reference", "label": "La columna clave foránea de una tabla y la clave primaria de la otra"}, {"id": "same", "label": "La misma columna en ambas tablas"}, {"id": "index", "label": "Solo la columna índice"}], "correct_option": "reference", "feedback_by_option": {"reference": "Correcto: la clave foránea referencia a la clave primaria.", "same": "No siempre son la misma columna.", "index": "Un índice no es necesario para integridad referencial."}},
+              {"id": "r5", "prompt": "¿Por qué una clave primaria no puede ser NULL?", "options": [{"id": "unique", "label": "Debe identificar cada fila de forma única y sin ambigüedad"}, {"id": "null", "label": "Porque NULL ahorra espacio"}, {"id": "optional", "label": "Porque es opcional en todas las tablas"}], "correct_option": "unique", "feedback_by_option": {"unique": "Correcto: NULL no permite identificar una fila única.", "null": "Una clave primaria siempre requiere un valor.", "optional": "Toda tabla relacional necesita una clave primaria."}}
+            ],
+            "review_topics": {"r1": "Clave primaria", "r2": "Clave foránea", "r3": "Detección de NULL", "r4": "Relación entre tablas", "r5": "Unicidad de clave primaria"}
+          }
+        },
+        {
+          "id": "sql-null-handling",
+          "title": "Valores ausentes: NULL, IS NULL y COALESCE",
+          "objective": "Manejar valores ausentes o desconocidos en consultas, usando IS NULL, IS NOT NULL y COALESCE para evitar resultados inesperados.",
+          "concepts": ["NULL", "IS NULL", "IS NOT NULL", "COALESCE", "Comparación con NULL"],
+          "explanation": [
+            "NULL significa que el valor no se conoce o no existe. No es cero, no es texto vacío y no es falso.",
+            "Ninguna comparación con NULL usando =, !=, < o > devuelve verdadero. Siempre se usa IS NULL o IS NOT NULL.",
+            "COALESCE(valor, alternativa) devuelve el primer valor no nulo. Es útil para presentar datos cuando faltan valores, por ejemplo COALESCE(fecha_alta, 'Sin fecha').",
+            "En consultas de soporte, un NULL en fecha de alta o monto total puede indicar un registro incompleto que requiere seguimiento antes de concluir."
+          ],
+          "worked_example": {
+            "title": "Clientes sin fecha de alta",
+            "steps": [
+              "Buscar filas donde fecha_alta sea NULL con IS NULL.",
+              "Confirmar que aparecen DELTA SA y ZENIT.",
+              "Usar COALESCE para mostrar 'Sin fecha' en lugar de NULL en el reporte."
+            ],
+            "query": "SELECT id_cliente, nombre, COALESCE(fecha_alta, 'Sin fecha') AS fecha, ciudad FROM customers WHERE fecha_alta IS NULL ORDER BY id_cliente;",
+            "result": "Se identifican los clientes con fecha de alta ausente y se presentan con un valor de sustitución legible."
+          },
+          "guided_practice": {
+            "id": "sql-null-guided",
+            "type": "sql_query",
+            "title": "Clientes sin fecha de alta",
+            "instructions": "Devuelve id_cliente, nombre y ciudad de los clientes cuya fecha_alta es NULL, ordenados por id_cliente.",
+            "prompt": "Tabla customers(id_cliente, nombre, segmento, fecha_alta, ciudad). Usa IS NULL para filtrar.",
+            "validator": "sql_null_handling",
+            "example_query": "SELECT id_cliente, nombre, ciudad FROM customers WHERE fecha_alta IS NULL ORDER BY id_cliente;"
+          },
+          "independent_practice": {
+            "id": "sql-null-independent",
+            "type": "sql_query",
+            "title": "Listar todos los clientes con fecha sustituta",
+            "instructions": "Devuelve id_cliente, fecha (con 'Sin fecha' si es NULL) y ciudad de todos los clientes, ordenados por id_cliente.",
+            "prompt": "Usa COALESCE(fecha_alta, 'Sin fecha') para sustituir NULL por un texto legible.",
+            "validator": "sql_null_coalesce",
+            "example_query": "SELECT id_cliente, COALESCE(fecha_alta, 'Sin fecha') AS fecha, ciudad FROM customers ORDER BY id_cliente;"
+          },
+          "verification": "El motor ejecuta la consulta en SQLite de solo lectura y compara columnas y filas exactamente. Los resultados con NULL se comparan como valores ausentes.",
+          "common_errors": [
+            {"error": "Escribir WHERE fecha_alta = NULL.", "cause": "NULL nunca es igual a nada, incluso a sí mismo.", "recovery": "Usa WHERE fecha_alta IS NULL."},
+            {"error": "Olvidar COALESCE al presentar NULL a un usuario.", "cause": "NULL se muestra como vacío o no se muestra, lo que confunde el reporte.", "recovery": "Envuelve columnas con posible NULL en COALESCE."}
+          ],
+          "assessment": {
+            "id": "sql-null-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "n1", "prompt": "¿Qué significa NULL en SQL?", "options": [{"id": "absent", "label": "Un valor ausente o desconocido"}, {"id": "zero", "label": "El número cero"}, {"id": "empty", "label": "Una cadena de texto vacía"}], "correct_option": "absent", "feedback_by_option": {"absent": "Correcto: NULL representa ausencia de valor.", "zero": "Cero es un número; NULL no es un valor.", "empty": "Una cadena vacía es texto, no ausencia."}},
+              {"id": "n2", "prompt": "¿Qué devuelve COALESCE(NULL, 'por defecto')?", "options": [{"id": "default", "label": "por defecto"}, {"id": "null", "label": "NULL"}, {"id": "error", "label": "Un error de sintaxis"}], "correct_option": "default", "feedback_by_option": {"default": "Correcto: COALESCE devuelve el primer valor no nulo.", "null": "El segundo argumento no es NULL, así que se devuelve.", "error": "COALESCE es una función válida."}},
+              {"id": "n3", "prompt": "¿Qué fila resulta de WHERE precio = NULL?", "options": [{"id": "none", "label": "Ninguna fila"}, {"id": "all", "label": "Todas las filas"}, {"id": "one", "label": "Una fila con precio nulo"}], "correct_option": "none", "feedback_by_option": {"none": "Correcto: ninguna comparación con NULL es verdadera.", "all": "No se seleccionan filas.", "one": "No se puede encontrar una fila con = NULL."}},
+              {"id": "n4", "prompt": "¿Qué operador usa SQL para comprobar NULL?", "options": [{"id": "isnull", "label": "columna IS NULL"}, {"id": "equal", "label": "columna = NULL"}, {"id": "empty", "label": "columna = ''"}], "correct_option": "isnull", "feedback_by_option": {"isnull": "Correcto: IS NULL detecta ausencia.", "equal": "columna = NULL nunca es verdadero en SQL estándar.", "empty": "Una cadena vacía es un valor, no NULL."}},
+              {"id": "n5", "prompt": "¿Por qué COALESCE es útil con columnas que pueden tener NULL?", "options": [{"id": "substitute", "label": "Sustituye el primer valor no nulo para presentar texto legible"}, {"id": "remove", "label": "Elimina filas con NULL"}, {"id": "error", "label": "Genera un error si encuentra NULL"}], "correct_option": "substitute", "feedback_by_option": {"substitute": "Correcto: devuelve el primer valor no nulo de la lista.", "remove": "COALESCE no elimina filas.", "error": "COALESCE maneja NULL sin error."}}
+            ],
+            "review_topics": {"n1": "Significado de NULL", "n2": "Uso de COALESCE", "n3": "Comparaciones con NULL", "n4": "Detección con IS NULL", "n5": "Sustitución de valores ausentes"}
+          }
+        },
+        {
+          "id": "sql-joins-relationships",
+          "title": "Uniones de tablas: INNER JOIN y LEFT JOIN",
+          "objective": "Combinar datos de varias tablas mediante INNER JOIN y LEFT JOIN, interpretando qué filas aparecen y cuáles se descartan en cada caso.",
+          "concepts": ["INNER JOIN", "LEFT JOIN", "Cláusula ON", "Relación entre tablas", "Filas huérfanas"],
+          "explanation": [
+            "INNER JOIN devuelve solo las filas que tienen coincidencia en ambas tablas según la condición ON. Si una fila de una tabla no tiene pareja en la otra, desaparece del resultado.",
+            "LEFT JOIN devuelve todas las filas de la tabla izquierda, incluso si no hay coincidencia en la tabla derecha. Las columnas de la tabla derecha aparecen como NULL cuando no hay pareja.",
+            "En soporte, INNER JOIN se usa para ver operaciones con su cliente completo, y LEFT JOIN para encontrar pedidos sin cliente válido o productos sin proveedor.",
+            "El orden de las tablas en LEFT JOIN importa: la tabla izquierda se conserva completa, la derecha solo aporta columnas cuando hay coincidencia."
+          ],
+          "worked_example": {
+            "title": "Pedidos con información de cliente",
+            "steps": [
+              "Unir orders con customers usando INNER JOIN por id_cliente.",
+              "Cada pedido muestra nombre, segmento y estado del cliente.",
+              "Verificar que todos los pedidos tienen cliente válido (sin huérfanos)."
+            ],
+            "query": "SELECT o.id_pedido, c.nombre, c.segmento, o.estado, o.total FROM orders o INNER JOIN customers c ON o.id_cliente = c.id_cliente ORDER BY o.id_pedido;",
+            "result": "Los cinco pedidos aparecen con su cliente, segmento, estado e importe."
+          },
+          "guided_practice": {
+            "id": "sql-join-guided-inner",
+            "type": "sql_query",
+            "title": "Pedidos con cliente completo",
+            "instructions": "Devuelve id_pedido, nombre del cliente, segmento, estado e importe total de cada pedido, ordenados por id_pedido.",
+            "prompt": "Tablas orders y customers. Usa INNER JOIN por id_cliente.",
+            "validator": "sql_inner_join",
+            "example_query": "SELECT o.id_pedido, c.nombre, c.segmento, o.estado, o.total FROM orders o INNER JOIN customers c ON o.id_cliente = c.id_cliente ORDER BY o.id_pedido;"
+          },
+          "independent_practice": {
+            "id": "sql-join-independent-left",
+            "type": "sql_query",
+            "title": "Productos sin proveedor asignado",
+            "instructions": "Devuelve id_producto, nombre, precio y proveedor (o 'Sin proveedor' si no hay) de todos los productos, ordenados por id_producto.",
+            "prompt": "Tablas products y suppliers. Usa LEFT JOIN y COALESCE para sustituir NULL en el nombre del proveedor.",
+            "validator": "sql_left_join",
+            "example_query": "SELECT p.id_producto, p.nombre, p.precio, COALESCE(s.nombre, 'Sin proveedor') AS proveedor FROM products p LEFT JOIN suppliers s ON p.id_proveedor = s.id_proveedor ORDER BY p.id_producto;"
+          },
+          "verification": "El motor ejecuta consultas de JOIN en SQLite de solo lectura y compara columnas y filas. LEFT JOIN con COALESCE sustituye NULL por texto legible.",
+          "common_errors": [
+            {"error": "Usar INNER JOIN cuando se necesitan filas sin coincidencia.", "cause": "INNER JOIN descarta filas huérfanas; LEFT JOIN las conserva.", "recovery": "Evalúa si es aceptable perder filas sin pareja o si se necesitan todas de la tabla izquierda."},
+            {"error": "Olvidar COALESCE en LEFT JOIN.", "cause": "Las columnas de la derecha aparecen como NULL cuando no hay coincidencia.", "recovery": "Envuelve columnas de la derecha en COALESCE para presentar valores legibles."}
+          ],
+          "assessment": {
+            "id": "sql-joins-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "j1", "prompt": "¿Qué filas devuelve INNER JOIN entre orders y customers?", "options": [{"id": "match", "label": "Solo las que tienen coincidencia en ambas tablas"}, {"id": "all-left", "label": "Todas las filas de orders"}, {"id": "all-right", "label": "Todas las filas de customers"}], "correct_option": "match", "feedback_by_option": {"match": "Correcto: INNER JOIN requiere coincidencia en ambas tablas.", "all-left": "Eso sería LEFT JOIN con orders a la izquierda.", "all-right": "Eso sería RIGHT JOIN (no soportado en SQLite) o invertir el orden."}},
+              {"id": "j2", "prompt": "¿Qué ocurre en LEFT JOIN cuando no hay coincidencia en la tabla derecha?", "options": [{"id": "null", "label": "Las columnas de la derecha son NULL"}, {"id": "row", "label": "Se elimina la fila de la izquierda"}, {"id": "error", "label": "Se produce un error de consulta"}], "correct_option": "null", "feedback_by_option": {"null": "Correcto: LEFT JOIN conserva la fila izquierda con NULL a la derecha.", "row": "LEFT JOIN no elimina filas de la izquierda.", "error": "No es un error; es el comportamiento definido."}},
+              {"id": "j3", "prompt": "¿Cuál es el orden correcto de tablas en LEFT JOIN?", "options": [{"id": "left", "label": "La tabla izquierda se conserva completa; la derecha aporta datos si hay coincidencia"}, {"id": "right", "label": "La tabla derecha se conserva completa"}, {"id": "same", "label": "El orden no importa en LEFT JOIN"}], "correct_option": "left", "feedback_by_option": {"left": "Correcto: LEFT JOIN preserva todas las filas de la tabla izquierda.", "right": "Eso sería RIGHT JOIN; SQLite no lo soporta directamente.", "same": "El orden determina qué tabla se conserva completa."}},
+              {"id": "j4", "prompt": "¿Qué ocurre con una fila de orders sin cliente válido en INNER JOIN?", "options": [{"id": "excluded", "label": "Se excluye del resultado"}, {"id": "null", "label": "Se muestra con cliente NULL"}, {"id": "error", "label": "Se lanza un error de integridad"}], "correct_option": "excluded", "feedback_by_option": {"excluded": "Correcto: INNER JOIN descarta filas sin coincidencia.", "null": "Eso ocurriría con LEFT JOIN, no con INNER JOIN.", "error": "INNER JOIN no lanza error; simplemente no devuelve la fila."}},
+              {"id": "j5", "prompt": "¿Cuándo conviene usar LEFT JOIN en soporte?", "options": [{"id": "find-orphans", "label": "Para encontrar registros de la tabla izquierda sin coincidencia en la derecha"}, {"id": "delete", "label": "Para borrar filas huérfanas automáticamente"}, {"id": "copy", "label": "Para duplicar datos entre tablas"}], "correct_option": "find-orphans", "feedback_by_option": {"find-orphans": "Correcto: LEFT JOIN con IS NULL en la derecha detecta huérfanos.", "delete": "LEFT JOIN solo lee; no modifica datos.", "copy": "LEFT JOIN no copia filas entre tablas."}}
+            ],
+            "review_topics": {"j1": "INNER JOIN", "j2": "LEFT JOIN", "j3": "Orden de tablas", "j4": "Filas sin coincidencia", "j5": "Detección de huérfanos"}
+          }
+        },
+        {
+          "id": "sql-subqueries-case",
+          "objective": "Usar subconsultas para comparar valores contra resultados de otras consultas y aplicar CASE para clasificar datos según condiciones.",
+          "concepts": ["Subconsulta", "CASE", "Condición anidada", "Clasificación de datos"],
+          "explanation": [
+            "Una subconsulta es una consulta dentro de otra. Puede devolver un valor escalar (para comparar con =, >, <) o un conjunto (para usar con IN).",
+            "CASE permite crear columnas derivadas con lógica condicional: evaluar condiciones en orden y devolver el valor de la primera que se cumpla.",
+            "En soporte, CASE sirve para clasificar estados (por ejemplo, 'Bajo stock' vs 'Stock OK') y subconsultas para comparar un pedido contra el promedio de todos los pedidos.",
+            "CASE termina con ELSE para cubrir casos no contemplados; si no hay ELSE y ninguna condición se cumple, devuelve NULL."
+          ],
+          "worked_example": {
+            "title": "Pedidos por encima del promedio",
+            "steps": [
+              "Calcular el importe promedio de todos los pedidos con una subconsulta.",
+              "Seleccionar pedidos cuyo total supere ese promedio.",
+              "Mostrar id_pedido, id_cliente y total."
+            ],
+            "query": "SELECT id_pedido, id_cliente, total FROM orders WHERE total > (SELECT AVG(total) FROM orders) ORDER BY id_pedido;",
+            "result": "Solo el pedido O-5001 supera el promedio de importes no nulos."
+          },
+          "guided_practice": {
+            "id": "sql-subquery-guided",
+            "type": "sql_query",
+            "title": "Pedidos por encima del promedio",
+            "instructions": "Devuelve id_pedido, id_cliente y total de los pedidos cuyo importe supere el promedio de todos los pedidos, ordenados por id_pedido.",
+            "prompt": "Usa una subconsulta con AVG en la cláusula WHERE.",
+            "validator": "sql_subquery",
+            "example_query": "SELECT id_pedido, id_cliente, total FROM orders WHERE total > (SELECT AVG(total) FROM orders) ORDER BY id_pedido;"
+          },
+          "independent_practice": {
+            "id": "sql-case-independent",
+            "type": "sql_query",
+            "title": "Clasificar estado de stock de productos",
+            "instructions": "Devuelve id_producto, nombre y estado_stock (usando CASE) de todos los productos, ordenados por id_producto.",
+            "prompt": "Usa CASE: si stock_actual es NULL → 'Sin registro'; si stock_actual < stock_minimo → 'Bajo stock'; en otro caso → 'Stock OK'.",
+            "validator": "sql_case_expression",
+            "example_query": "SELECT id_producto, nombre, CASE WHEN stock_actual IS NULL THEN 'Sin registro' WHEN stock_actual < stock_minimo THEN 'Bajo stock' ELSE 'Stock OK' END AS estado_stock FROM products ORDER BY id_producto;"
+          },
+          "verification": "El motor ejecuta subconsultas y expresiones CASE en SQLite de solo lectura y compara columnas y filas exactamente.",
+          "common_errors": [
+            {"error": "Olvidar el paréntesis alrededor de la subconsulta.", "cause": "SQL requiere que la subconsulta esté entre paréntesis en el WHERE.", "recovery": "Escribe WHERE total > (SELECT AVG(total) FROM orders)."},
+            {"error": "No incluir ELSE en CASE.", "cause": "Si ninguna condición se cumple y no hay ELSE, el resultado es NULL.", "recovery": "Siempre incluye una cláusula ELSE que cubra el caso restante."}
+          ],
+          "assessment": {
+            "id": "sql-subqueries-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "sc1", "prompt": "¿Qué hace una subconsulta en una cláusula WHERE?", "options": [{"id": "value", "label": "Proporciona un valor o conjunto para comparar en la consulta externa"}, {"id": "modify", "label": "Cambia los datos de la tabla"}, {"id": "delete", "label": "Elimina filas de la tabla externa"}], "correct_option": "value", "feedback_by_option": {"value": "Correcto: la subconsulta provee datos para la condición de la consulta principal.", "modify": "Una subconsulta en WHERE no modifica datos.", "delete": "No elimina filas; solo filtra."}},
+              {"id": "sc2", "prompt": "¿Qué devuelve CASE si ninguna condición se cumple y no hay ELSE?", "options": [{"id": "null", "label": "NULL"}, {"id": "zero", "label": "Cero"}, {"id": "error", "label": "Un error de consulta"}], "correct_option": "null", "feedback_by_option": {"null": "Correcto: sin coincidencia y sin ELSE, CASE devuelve NULL.", "zero": "No se asume cero por defecto.", "error": "No es un error de sintaxis."}},
+              {"id": "sc3", "prompt": "¿Qué ocurre si una subconsulta devuelve más de una fila con el operador =?", "options": [{"id": "error", "label": "Produce un error porque = espera un único valor"}, {"id": "all", "label": "Compara contra todos los valores"}, {"id": "first", "label": "Usa el primero y ignora el resto"}], "correct_option": "error", "feedback_by_option": {"error": "Correcto: = espera un escalar; usa IN para múltiples valores.", "all": "= no puede comparar con múltiples valores.", "first": "SQL no selecciona automáticamente la primera fila."}},
+              {"id": "sc4", "prompt": "¿Cuál es el orden de evaluación de las condiciones CASE?", "options": [{"id": "sequential", "label": "Se evalúan de arriba a abajo; la primera que coincida se aplica"}, {"id": "random", "label": "Se evalúan en orden aleatorio"}, {"id": "last", "label": "Solo se evalúa la última condición"}], "correct_option": "sequential", "feedback_by_option": {"sequential": "Correcto: CASE aplica la primera condición verdadera.", "random": "CASE tiene un orden definido de evaluación.", "last": "Se detiene en la primera coincidencia."}},
+              {"id": "sc5", "prompt": "¿Cuándo es útil una subconsulta en el diagnóstico de soporte?", "options": [{"id": "compare", "label": "Para comparar un valor contra un resultado agregado de otra consulta"}, {"id": "modify", "label": "Para modificar datos sin usar UPDATE"}, {"id": "delete", "label": "Para eliminar filas de forma silenciosa"}], "correct_option": "compare", "feedback_by_option": {"compare": "Correcto: una subconsulta provee un valor de referencia para la comparación.", "modify": "Una subconsulta en WHERE no modifica datos.", "delete": "Una subconsulta no elimina filas."}}
+            ],
+            "review_topics": {"sc1": "Subconsultas", "sc2": "CASE sin ELSE", "sc3": "Subconsulta con =", "sc4": "Orden de CASE", "sc5": "Uso en soporte"}
+          }
+        },
+        {
+          "id": "sql-data-quality",
+          "title": "Calidad de datos: duplicados, valores faltantes e inconsistencias",
+          "objective": "Detectar registros duplicados, valores faltantes y resultados inesperados en consultas, interpretando si un dato ausente es un error o una ausencia legítima.",
+          "concepts": ["Registro duplicado", "Valor faltante", "Consistencia", "Resultado inesperado", "Detección de anomalías"],
+          "explanation": [
+            "Un registro duplicado ocurre cuando dos o más filas tienen los mismos valores en columnas que deberían ser únicas (por ejemplo, el mismo id_item en dos filas de order_items).",
+            "Un valor faltante es un campo NULL que debería tener datos (por ejemplo, cantidad de un movimiento de inventario sin registrar).",
+            "Un resultado inesperado puede surgir de una consulta que une tablas con claves que no coinciden, o de NULL en columnas usadas en cálculos (AVG ignora NULL, SUM ignora NULL, COUNT(*) cuenta todas las filas).",
+            "En soporte, detectar estas anomalías permite distinguir un problema de datos de un problema del sistema antes de escalar."
+          ],
+          "worked_example": {
+            "title": "Detectar movimiento de inventario sin cantidad",
+            "steps": [
+              "Buscar filas de inventory donde cantidad sea NULL.",
+              "Confirmar que aparece INV-7004 con observaciones 'Registro incompleto'.",
+              "Clasificar como valor faltante, no como error del sistema."
+            ],
+            "query": "SELECT id_inventario, id_producto, observaciones FROM inventory WHERE cantidad IS NULL;",
+            "result": "Se identifica el movimiento INV-7004 como registro incompleto por cantidad ausente."
+          },
+          "guided_practice": {
+            "id": "sql-quality-guided",
+            "type": "sql_query",
+            "title": "Elementos de pedido sin cantidad",
+            "instructions": "Devuelve id_item, id_pedido e id_producto de los elementos de pedido cuya cantidad es NULL, ordenados por id_item.",
+            "prompt": "Tabla order_items(id_item, id_pedido, id_producto, cantidad). Usa IS NULL para filtrar.",
+            "validator": "sql_data_quality",
+            "example_query": "SELECT id_item, id_pedido, id_producto FROM order_items WHERE cantidad IS NULL ORDER BY id_item;"
+          },
+            "independent_practice": {
+            "id": "sql-quality-independent",
+            "type": "sql_query",
+            "title": "Elementos de pedido sin cantidad registrada",
+            "instructions": "Tabla order_items(id_item, id_pedido, id_producto, cantidad). Devuelve id_item, id_pedido e id_producto donde cantidad sea NULL, ordenados por id_item.",
+            "prompt": "Usa IS NULL para filtrar cantidad en order_items.",
+            "validator": "sql_data_quality",
+            "example_query": "SELECT id_item, id_pedido, id_producto FROM order_items WHERE cantidad IS NULL ORDER BY id_item;"
+          },
+          "verification": "El motor ejecuta consultas de detección de anomalías en SQLite de solo lectura y compara columnas y filas exactamente.",
+          "common_errors": [
+            {"error": "Confundir NULL con cero en cálculos.", "cause": "SUM e IGNORAN NULL; COUNT(*) cuenta filas con NULL.", "recovery": "Usa COALESCE para sustituir NULL antes de calcular si es necesario."},
+            {"error": "Asumir que una fila ausente en un JOIN es un error del sistema.", "cause": "Puede ser una clave foránea sin coincidencia legítima o un dato aún no cargado.", "recovery": "Verifica la tabla origen y el contexto antes de concluir."}
+          ],
+          "assessment": {
+            "id": "sql-quality-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "q1", "prompt": "¿Qué hace COUNT(*) con filas que tienen NULL en alguna columna?", "options": [{"id": "counts", "label": "Cuenta todas las filas, incluidas las que tienen NULL"}, {"id": "skips", "label": "Ignora las filas que tienen NULL"}, {"id": "error", "label": "Produce un error"}], "correct_option": "counts", "feedback_by_option": {"counts": "Correcto: COUNT(*) cuenta filas independientemente de NULL.", "skips": "Eso haría COUNT(columna), no COUNT(*).", "error": "COUNT(*) no falla por NULL."}},
+              {"id": "q2", "prompt": "¿Qué significa que una clave foránea no tenga coincidencia en la tabla referenciada?", "options": [{"id": "orphan", "label": "Existe una fila huérfana que rompe la integridad referencial"}, {"id": "normal", "label": "Es el comportamiento esperado en todas las bases"}, {"id": "null", "label": "La fila se elimina automáticamente"}], "correct_option": "orphan", "feedback_by_option": {"orphan": "Correcto: es una violación de integridad referencial.", "normal": "No es normal; indica un problema de datos.", "null": "Las bases no eliminan filas automáticamente sin configuración explícita."}},
+              {"id": "q3", "prompt": "¿Cuál es la diferencia entre COUNT(*) y COUNT(columna) con NULL?", "options": [{"id": "diff", "label": "COUNT(*) cuenta todas las filas; COUNT(columna) ignora NULL"}, {"id": "same", "label": "Ambos cuentan igual"}, {"id": "error", "label": "COUNT(columna) produce un error con NULL"}], "correct_option": "diff", "feedback_by_option": {"diff": "Correcto: COUNT(*) cuenta filas; COUNT(columna) omite NULL.", "same": "COUNT(columna) ignora valores NULL.", "error": "COUNT(columna) no falla; ignora NULL."}},
+              {"id": "q4", "prompt": "¿Qué hace SUM con una columna que tiene NULL?", "options": [{"id": "ignores", "label": "Ignora NULL y suma solo los valores presentes"}, {"id": "zero", "label": "Trata NULL como cero"}, {"id": "error", "label": "Produce un error"}], "correct_option": "ignores", "feedback_by_option": {"ignores": "Correcto: SUM ignora valores NULL.", "zero": "NULL no se trata como cero en SUM.", "error": "SUM no falla por NULL."}},
+              {"id": "q5", "prompt": "¿Qué hace AVG con una columna que tiene NULL?", "options": [{"id": "ignores", "label": "Ignora NULL y promedia solo los valores presentes"}, {"id": "zero", "label": "Trata NULL como cero"}, {"id": "error", "label": "Produce un error"}], "correct_option": "ignores", "feedback_by_option": {"ignores": "Correcto: AVG ignora valores NULL al calcular el promedio.", "zero": "NULL no se trata como cero en AVG.", "error": "AVG no falla por NULL."}}
+            ],
+            "review_topics": {"q1": "COUNT y NULL", "q2": "Filas huérfanas", "q3": "COUNT vs COUNT(columna)", "q4": "SUM con NULL", "q5": "AVG con NULL"}
+          }
         }
       ]
     },

@@ -1,0 +1,6 @@
+id_pedido,id_cliente,fecha,estado,total
+O-5001,C-1001,2026-01-15,Completado,1500.00
+O-5002,C-1002,2026-01-15,Pendiente,600.00
+O-5003,C-1003,2026-01-16,Completado,45.00
+O-5004,C-1004,2026-01-16,Cancelado,
+O-5005,C-1005,2026-01-17,Pendiente,205.00

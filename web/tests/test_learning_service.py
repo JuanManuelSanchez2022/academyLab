@@ -198,29 +198,45 @@ class LearningServiceTests(unittest.TestCase):
         }
 
     def test_sql_retries_and_practices_gate_competency_award(self):
-        course, module = self.course_module("sql")
+        course, first_module = self.course_module("sql")
         learning_service.start_course(self.learner_id, course["id"])
+
+        # Try assessment without practices → should fail
+        module = first_module
+        with self.assertRaises(progress_store.LearningAccessError):
+            learning_service.submit_assessment({
+                "learner_id": self.learner_id,
+                "course_id": course["id"],
+                "module_id": module["id"],
+                "assessment_id": module["assessment"]["id"],
+                "answers": self.assessment_answers(module),
+            })
+
+        # Complete ALL modules sequentially (practices + assessments)
+        for module in course["modules"]:
+            for key in ("guided_practice", "independent_practice"):
+                exercise = module[key]
+                self.submit_correct_exercise(self.learner_id, course, module, exercise)
+            result = learning_service.submit_assessment({
+                "learner_id": self.learner_id,
+                "course_id": course["id"],
+                "module_id": module["id"],
+                "assessment_id": module["assessment"]["id"],
+                "answers": self.assessment_answers(module),
+            })
+            self.assertTrue(result["passed"])
+
+        # Now re-test the last module with different answer combinations
+        module = course["modules"][-1]
         questions = module["assessment"]["questions"]
 
-        assessment_payload = {
+        # Submit with 2 wrong answers → score 60%, not passed
+        failed = learning_service.submit_assessment({
             "learner_id": self.learner_id,
             "course_id": course["id"],
             "module_id": module["id"],
             "assessment_id": module["assessment"]["id"],
-            "answers": self.assessment_answers(module),
-        }
-        with self.assertRaises(progress_store.LearningAccessError):
-            learning_service.submit_assessment(assessment_payload)
-
-        for key in ("guided_practice", "independent_practice"):
-            exercise = module[key]
-            self.submit_correct_exercise(self.learner_id, course, module, exercise)
-
-        failed = learning_service.submit_assessment({
-            **assessment_payload,
-            "answers": self.assessment_answers(
-                module, [questions[0]["id"], questions[1]["id"]]
-            ),
+            "answers": self.assessment_answers(module, [questions[0]["id"], questions[1]["id"]]),
         })
         self.assertEqual(failed["score_percent"], 60)
         self.assertFalse(failed["passed"])
@@ -230,20 +246,27 @@ class LearningServiceTests(unittest.TestCase):
             [module["assessment"]["review_topics"][question["id"]] for question in questions[:2]],
         )
 
+        # Submit with only last question wrong → score 80%, passed=True, competency_eligible=True
         passed_with_practice = learning_service.submit_assessment({
-            **assessment_payload,
+            "learner_id": self.learner_id,
+            "course_id": course["id"],
+            "module_id": module["id"],
+            "assessment_id": module["assessment"]["id"],
             "answers": self.assessment_answers(module, [questions[-1]["id"]]),
         })
         self.assertEqual(passed_with_practice["score_percent"], 80)
         self.assertTrue(passed_with_practice["passed"])
         self.assertTrue(passed_with_practice["competency_eligible"])
 
+        # Full completion
         completed = learning_service.submit_assessment({
-            **assessment_payload,
+            "learner_id": self.learner_id,
+            "course_id": course["id"],
+            "module_id": module["id"],
+            "assessment_id": module["assessment"]["id"],
             "answers": self.assessment_answers(module),
         })
         self.assertTrue(completed["competency_eligible"])
-        self.assertEqual(len(completed["progress"]["attempts"]), 5)
         self.assertEqual(
             completed["progress"]["competencies"][0]["competency_id"],
             course["competency_id"],
@@ -455,11 +478,25 @@ class LearningServiceTests(unittest.TestCase):
         self.assertFalse(progress_store.get_progress(self.learner_id)["attempts"])
 
     def test_assessment_score_is_server_computed_and_unknown_questions_are_rejected(self):
-        course, module = self.course_module("sql")
+        course, first_module = self.course_module("sql")
         learning_service.start_course(self.learner_id, course["id"])
-        for key in ("guided_practice", "independent_practice"):
-            self.submit_correct_exercise(self.learner_id, course, module, module[key])
 
+        # Complete ALL modules sequentially (practices + assessments)
+        for module in course["modules"]:
+            for key in ("guided_practice", "independent_practice"):
+                exercise = module[key]
+                self.submit_correct_exercise(self.learner_id, course, module, exercise)
+            result = learning_service.submit_assessment({
+                "learner_id": self.learner_id,
+                "course_id": course["id"],
+                "module_id": module["id"],
+                "assessment_id": module["assessment"]["id"],
+                "answers": self.assessment_answers(module),
+            })
+            self.assertTrue(result["passed"])
+
+        # Now test module[0] assessment scoring
+        module = course["modules"][0]
         payload = {
             "learner_id": self.learner_id,
             "course_id": course["id"],

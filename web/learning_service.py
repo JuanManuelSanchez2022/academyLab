@@ -516,6 +516,56 @@ def _read_events(path):
     return rows
 
 
+def _read_csv_nullable(path, required_columns):
+    """Lee un CSV y convierte campos vacíos en None (SQL NULL)."""
+    from pathlib import Path
+    path = Path(path)
+    rows = []
+    with path.open("r", encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if not reader.fieldnames:
+            raise ValueError(f"El archivo {path.name} no contiene columnas.")
+        missing = set(required_columns) - set(reader.fieldnames)
+        if missing:
+            raise ValueError(f"El archivo {path.name} no contiene las columnas: {', '.join(sorted(missing))}.")
+        for line_number, row in enumerate(reader, start=2):
+            if not row:
+                continue
+            values = []
+            for col in required_columns:
+                val = row.get(col)
+                if val is None or val == "":
+                    values.append(None)
+                else:
+                    values.append(val)
+            rows.append(tuple(values))
+    return rows
+
+
+def _read_customers(path):
+    return _read_csv_nullable(path, ["id_cliente", "nombre", "segmento", "fecha_alta", "ciudad"])
+
+
+def _read_products(path):
+    return _read_csv_nullable(path, ["id_producto", "nombre", "categoria", "precio", "id_proveedor", "stock_actual", "stock_minimo"])
+
+
+def _read_suppliers(path):
+    return _read_csv_nullable(path, ["id_proveedor", "nombre", "ciudad", "activo"])
+
+
+def _read_orders(path):
+    return _read_csv_nullable(path, ["id_pedido", "id_cliente", "fecha", "estado", "total"])
+
+
+def _read_order_items(path):
+    return _read_csv_nullable(path, ["id_item", "id_pedido", "id_producto", "cantidad"])
+
+
+def _read_inventory(path):
+    return _read_csv_nullable(path, ["id_inventario", "id_producto", "fecha_movimiento", "tipo", "cantidad", "observaciones"])
+
+
 def _execute_select(query, data_path, expected_validator):
     query = _safe_text(query, "consulta SQL", MAX_QUERY_LENGTH)
     if not query or not re.match(r"(?is)^(with|select)\b", query):
@@ -544,15 +594,67 @@ def _execute_select(query, data_path, expected_validator):
                 _read_events(events_path),
             )
 
+        business_validators = {
+            "sql_null_handling",
+            "sql_null_coalesce",
+            "sql_inner_join",
+            "sql_left_join",
+            "sql_subquery",
+            "sql_case_expression",
+            "sql_data_quality",
+            "sql_relational_pk_unique",
+        }
+        if expected_validator in business_validators:
+            connection.execute(
+                "CREATE TABLE customers (id_cliente TEXT, nombre TEXT, segmento TEXT, fecha_alta TEXT, ciudad TEXT)"
+            )
+            connection.executemany(
+                "INSERT INTO customers VALUES (?, ?, ?, ?, ?)",
+                _read_customers(COURSE_DATA / "basic_customers.csv"),
+            )
+            connection.execute(
+                "CREATE TABLE products (id_producto TEXT, nombre TEXT, categoria TEXT, precio REAL, id_proveedor TEXT, stock_actual REAL, stock_minimo REAL)"
+            )
+            connection.executemany(
+                "INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?)",
+                _read_products(COURSE_DATA / "basic_products.csv"),
+            )
+            connection.execute(
+                "CREATE TABLE suppliers (id_proveedor TEXT, nombre TEXT, ciudad TEXT, activo INTEGER)"
+            )
+            connection.executemany(
+                "INSERT INTO suppliers VALUES (?, ?, ?, ?)",
+                _read_suppliers(COURSE_DATA / "basic_suppliers.csv"),
+            )
+            connection.execute(
+                "CREATE TABLE orders (id_pedido TEXT, id_cliente TEXT, fecha TEXT, estado TEXT, total REAL)"
+            )
+            connection.executemany(
+                "INSERT INTO orders VALUES (?, ?, ?, ?, ?)",
+                _read_orders(COURSE_DATA / "basic_orders.csv"),
+            )
+            connection.execute(
+                "CREATE TABLE order_items (id_item TEXT, id_pedido TEXT, id_producto TEXT, cantidad REAL)"
+            )
+            connection.executemany(
+                "INSERT INTO order_items VALUES (?, ?, ?, ?)",
+                _read_order_items(COURSE_DATA / "basic_order_items.csv"),
+            )
+            connection.execute(
+                "CREATE TABLE inventory (id_inventario TEXT, id_producto TEXT, fecha_movimiento TEXT, tipo TEXT, cantidad REAL, observaciones TEXT)"
+            )
+            connection.executemany(
+                "INSERT INTO inventory VALUES (?, ?, ?, ?, ?, ?)",
+                _read_inventory(COURSE_DATA / "basic_inventory.csv"),
+            )
+
         allowed_functions = {"avg", "count", "max", "min", "round", "sum", "strftime", "datetime", "date", "time", "julianday", "coalesce"}
 
         def authorize(action, arg1, arg2, database_name, source):
             if action == sqlite3.SQLITE_SELECT:
                 return sqlite3.SQLITE_OK
             if action == sqlite3.SQLITE_READ:
-                allowed_tables = {"operations"}
-                if expected_validator in intermediate_validators:
-                    allowed_tables.add("events")
+                allowed_tables = {"operations", "customers", "products", "suppliers", "orders", "order_items", "inventory", "events"}
                 return sqlite3.SQLITE_OK if arg1 in allowed_tables and database_name == "main" else sqlite3.SQLITE_DENY
             if action == sqlite3.SQLITE_FUNCTION:
                 function_name = (arg2 or arg1 or "").lower()
@@ -648,6 +750,62 @@ def _validate_sql_result(validator, columns, rows):
                 ["2026-01-16 08:00", 0, 0, 0],
                 ["2026-01-16 09:00", 0, 0, 0],
             ],
+        ),
+        "sql_null_handling": (
+            ["id_cliente", "nombre", "ciudad"],
+            [["C-1004", "DELTA SA", "Sevilla"], ["C-1005", "ZENIT", "Bilbao"]],
+        ),
+        "sql_null_coalesce": (
+            ["id_cliente", "fecha", "ciudad"],
+            [
+                ["C-1001", "2026-01-10", "Madrid"],
+                ["C-1002", "2026-01-11", "Barcelona"],
+                ["C-1003", "2026-01-12", "Valencia"],
+                ["C-1004", "Sin fecha", "Sevilla"],
+                ["C-1005", "Sin fecha", "Bilbao"],
+            ],
+        ),
+        "sql_inner_join": (
+            ["id_pedido", "nombre", "segmento", "estado", "total"],
+            [
+                ["O-5001", "ACME Corp", "Empresa", "Completado", 1500.0],
+                ["O-5002", "NOVA Ltd", "Empresa", "Pendiente", 600.0],
+                ["O-5003", "ORION SL", "Pyme", "Completado", 45.0],
+                ["O-5004", "DELTA SA", "Pyme", "Cancelado", None],
+                ["O-5005", "ZENIT", "Freelance", "Pendiente", 205.0],
+            ],
+        ),
+        "sql_left_join": (
+            ["id_producto", "nombre", "precio", "proveedor"],
+            [
+                ["P-2001", "Laptop Pro", 1200.0, "TechDist"],
+                ["P-2002", "Monitor 24", 300.0, "DistriPC"],
+                ["P-2003", "Teclado", 45.0, "TechDist"],
+                ["P-2004", "Ratón", 25.0, "Periféricos"],
+                ["P-2005", "Impresora", 180.0, "Sin proveedor"],
+            ],
+        ),
+        "sql_subquery": (
+            ["id_pedido", "id_cliente", "total"],
+            [["O-5001", "C-1001", 1500.0], ["O-5002", "C-1002", 600.0]],
+        ),
+        "sql_case_expression": (
+            ["id_producto", "nombre", "estado_stock"],
+            [
+                ["P-2001", "Laptop Pro", "Stock OK"],
+                ["P-2002", "Monitor 24", "Bajo stock"],
+                ["P-2003", "Teclado", "Sin registro"],
+                ["P-2004", "Ratón", "Stock OK"],
+                ["P-2005", "Impresora", "Bajo stock"],
+            ],
+        ),
+        "sql_data_quality": (
+            ["id_item", "id_pedido", "id_producto"],
+            [["I-6005", "O-5004", "P-2005"]],
+        ),
+        "sql_relational_pk_unique": (
+            ["id_cliente", "cantidad"],
+            [["C-1001", 1], ["C-1002", 1], ["C-1003", 1], ["C-1004", 1], ["C-1005", 1]],
         ),
     }
     expected_columns, expected_rows = expected[validator]

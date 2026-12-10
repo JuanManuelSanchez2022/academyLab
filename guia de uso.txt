@@ -1,6 +1,6 @@
 academyLab
 Guía de uso de la plataforma local
-Versión auditada: 2026-11-19
+Versión actualizada: 2026-12-10
 
 1. INTRODUCCIÓN
 
@@ -46,7 +46,28 @@ Detención:
 - Detener solo el LAB:
   labs\lab01-aws-production-support\detener_laboratorio.bat
 
-3. PÁGINA PRINCIPAL
+3. AUTENTICACIÓN Y CUENTAS
+
+La plataforma soporta autenticación local y cuenta de administrador:
+
+- Registro: crea una cuenta nueva con email, nombre completo y contraseña.
+  El email debe verificarse antes de poder iniciar sesión.
+- Inicio de sesión: usa email y contraseña verificada. El servidor emite una
+  cookie HttpOnly y SameSite=Strict que vincula este navegador a la sesión.
+- Recuperación de contraseña: solicita un restablecimiento por email y sigue
+  el enlace para establecer una nueva contraseña.
+- OAuth (Google y GitHub): vincula una cuenta externa sin crear contraseña
+  nueva. El callback de los proveedores llega por GET a una página intermedia
+  que reenvía los parámetros por POST same-origin, para que las cookies
+  SameSite=Strict se envíen correctamente.
+- Vinculación de cuentas: una sesión autenticada puede vincular una identidad
+  de OAuth. No se permite vincular una identidad de OAuth que ya esté asociada
+  a otra cuenta.
+- Autorización: denegar por defecto. Cada acción requiere el rol o permiso
+  correspondiente. El administrador inicial se crea de forma segura en el
+  primer arranque.
+
+4. PÁGINA PRINCIPAL
 
 La página principal muestra:
 - El perfil Cloud / Production Support como ruta en desarrollo.
@@ -56,7 +77,7 @@ La página principal muestra:
 Los perfiles planificados tienen un botón deshabilitado. No tienen páginas ni
 enlaces falsos. El perfil Cloud / Production Support tiene "Explorar niveles".
 
-4. RUTAS DE APRENDIZAJE
+5. RUTAS DE APRENDIZAJE
 
 Una ruta organiza cursos reutilizables por nivel. La ruta Cloud / Production
 Support contiene Linux, Redes, SQL, AWS, Python y Production Support.
@@ -84,7 +105,7 @@ El porcentaje de progreso cuenta cursos disponibles aprobados. Linux no puede
 contribuir hasta que el alumno complete sus prácticas y evaluaciones. El
 proyecto integrador no se aprueba por completar solamente cursos.
 
-5. CURSOS
+6. CURSOS
 
 Para ingresar:
 1. Abre Cloud / Production Support.
@@ -106,13 +127,14 @@ predefinidas; no aceptan una cadena de shell escrita por el usuario.
 
 Cursos Básicos verificables:
 - Redes: escenarios conceptuales de IP, DNS, HTTP/HTTPS y puertos.
-- SQL: SELECT, WHERE, ORDER BY, GROUP BY y agregaciones sobre SQLite sintético.
+- SQL: seis módulos con consultas sobre SQLite sintético (nulls, coalesce,
+  inner join, left join, subquery, case expression, data quality, claves primarias).
 - AWS: seis módulos con escenarios locales, sin credenciales ni llamadas a AWS.
 - Python: procesadores locales sobre datos sintéticos, sin código arbitrario.
 - Production Support: triage, tickets, evidencias y documentación.
 - Linux: nueve módulos y 18 prácticas reales en Ubuntu 26.04.1/WSL 2.
 
-6. LABORATORIOS
+7. LABORATORIOS
 
 Acceso al LAB 01:
 1. Entra a Cloud / Production Support → Básico.
@@ -143,7 +165,7 @@ Sanción de actividad:
 - Una práctica fallida conserva feedback y puede intentarse nuevamente.
 - No se aprueban actividades por escribir manualmente un puntaje.
 
-7. EVALUACIONES
+8. EVALUACIONES
 
 Las evaluaciones contienen cinco preguntas. Se propone un puntaje mínimo del
 80%: normalmente requieren cuatro respuestas correctas.
@@ -169,7 +191,7 @@ Tipos:
 - Resolución de incidentes.
 - Proyecto integrador.
 
-8. SEGUIMIENTO DEL APRENDIZAJE
+9. SEGUIMIENTO DEL APRENDIZAJE
 
 Abre "Mi progreso" para consultar:
 - Cursos iniciados.
@@ -186,7 +208,7 @@ vinculado a la cookie emitida por el servidor. No es una cuenta multiusuario.
 Limpiar el perfil o reemplazar la cookie/base puede cambiar o perder el acceso
 al progreso mostrado en ese navegador.
 
-9. PROYECTO FINAL BÁSICO
+10. PROYECTO FINAL BÁSICO
 
 El proyecto integrador presenta un incidente sintético con:
 - Log de operaciones.
@@ -216,7 +238,7 @@ Criterios críticos:
 No compensa un criterio crítico con el puntaje total. El proyecto no otorga
 competencia automáticamente.
 
-10. EJEMPLO PRÁCTICO REAL
+11. EJEMPLO PRÁCTICO REAL
 
 1. Ejecuta iniciar_web.bat.
 2. Abre http://127.0.0.1:8765.
@@ -238,7 +260,7 @@ Resultados comprobados durante la auditoría:
 - 18 prácticas Linux reales PASS.
 - Proyecto Linux: PX-510 y PX-513 ERROR; PX-511 PENDIENTE.
 
-11. SOLUCIÓN DE PROBLEMAS
+12. SOLUCIÓN DE PROBLEMAS
 
 El servidor no inicia:
 - Confirma la ruta Python 3.12.
@@ -285,7 +307,7 @@ El LAB no se detiene:
 No se debe modificar la base SQLite, evidencias AWS o archivos protegidos sin
 comprender qué datos son locales y cuáles deben conservarse.
 
-12. CARGA DE CONTENIDOS POR NIVEL (FASE 1)
+13. CARGA DE CONTENIDOS POR NIVEL (FASE 1)
 
 La plataforma soporta tres niveles de progresión: Básico, Intermedio y Avanzado.
 Cada nivel carga su propio archivo de contenidos pedagógicos:
@@ -308,7 +330,7 @@ web\data\learning_progress.sqlite3 y se asocian al módulo original mediante
 (learner_id, course_id, module_id). Referenciar un módulo no otorga
 automáticamente una competencia.
 
-13. NIVEL INTERMEDIO — PRODUCTION SUPPORT (FASE 2)
+14. NIVEL INTERMEDIO — PRODUCTION SUPPORT (FASE 2)
 
 El nivel Intermedio de Cloud / Production Support está disponible con
 contenido pedagógico reutilizando módulos existentes de Linux, AWS, SQL,

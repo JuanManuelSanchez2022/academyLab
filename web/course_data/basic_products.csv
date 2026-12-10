@@ -1,0 +1,6 @@
+id_producto,nombre,categoria,precio,id_proveedor,stock_actual,stock_minimo
+P-2001,Laptop Pro,Equipo,1200.00,S-3001,5,3
+P-2002,Monitor 24,Equipo,300.00,S-3002,2,5
+P-2003,Teclado,Accesorio,45.00,S-3001,,10
+P-2004,Ratón,Accesorio,25.00,S-3003,20,5
+P-2005,Impresora,Equipo,180.00,,1,2

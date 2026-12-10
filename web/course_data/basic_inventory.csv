@@ -1,0 +1,6 @@
+id_inventario,id_producto,fecha_movimiento,tipo,cantidad,observaciones
+INV-7001,P-2001,2026-01-14,Entrada,10,Stock inicial
+INV-7002,P-2001,2026-01-15,Salida,5,Pedido O-5001
+INV-7003,P-2002,2026-01-14,Entrada,5,Stock inicial
+INV-7004,P-2003,2026-01-14,Entrada,,Registro incompleto
+INV-7005,P-2004,2026-01-15,Salida,2,Pedido O-5001

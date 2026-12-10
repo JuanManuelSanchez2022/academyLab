@@ -1,6 +1,6 @@
 ACADEMYLAB
 Indicaciones técnicas y funcionales para continuar el proyecto
-Fecha de auditoría: 2026-11-19
+Fecha de actualización: 2026-12-10
 
 1. IDENTIFICACIÓN DEL PROYECTO
 
@@ -73,7 +73,8 @@ Datos y progreso:
 Catálogos:
 - web/catalog/learning_catalog.json: perfiles, rutas, niveles, cursos, estados,
   competencias y dependencias.
-- web/catalog/basic_courses.json: cursos de práctica disponibles.
+- web/catalog/basic_courses.json: cursos de práctica disponibles. SQL Básico tiene
+  seis módulos con prácticas guiadas, independientes, validadores y evaluaciones.
 - web/catalog/linux_basic.json: módulos, prácticas y evaluaciones Linux.
 
 Linux:
@@ -132,7 +133,8 @@ Verificado y funcional:
 - Selector Básico, Intermedio y Avanzado.
 - Catálogo estructurado por ruta y nivel.
 - Intermedio y Avanzado bloqueados por prerrequisitos.
-- Cursos Básicos disponibles: Redes, SQL, AWS, Python y Production Support.
+- Cursos Básicos disponibles: Redes, SQL (seis módulos con prácticas y validadores),
+  AWS, Python y Production Support.
 - Linux disponible y ejecutable con Ubuntu 26.04.1 real en WSL 2.
 - LAB 01 operativo bajo demanda y aislamiento de sus pruebas.
 - Progreso SQLite por sesión local.
@@ -148,11 +150,14 @@ En desarrollo o parcial:
 - Contenidos completos de otros perfiles.
 - Contenidos Intermedio y Avanzado.
 - Proyecto integrador completo sujeto a competencias y al flujo de progreso.
-- Sistema multiusuario, autenticación y sincronización: no existe.
+- Autenticación y autorización implementadas (registro, verificación de email,
+  login, sesiones, RBAC, OAuth Google/GitHub, vinculación de cuentas). No es aún
+  un sistema multiusuario sincronizado entre equipos.
 
 Pendiente o planificado:
 - Certificaciones profesionales.
-- Nueva identidad de usuario con acceso centralizado.
+- Nueva identidad de usuario con acceso centralizado (ya existe autenticación
+  local y OAuth; pendiente sincronización multiusuario).
 - Linux ya operativo, pero las aprobaciones dependen de intentos reales del alumno.
 - Integraciones AWS reales y automatización de servicios cloud.
 
@@ -233,7 +238,7 @@ Pendiente:
 - Contenidos Intermedio y Avanzado.
 - Nuevos perfiles profesionales.
 - Integraciones reales AWS.
-- Identidad multiusuario.
+- Sincronización multiusuario entre equipos.
 
 La infraestructura de Linux pasó de pendiente a disponible después de verificar
 Ubuntu 26.04.1 y WSL 2. No se debe marcar una competencia Linux aprobada por el
@@ -283,6 +288,7 @@ Desarrollo:
 6. Revisar docs/INSTRUCTIVO_FUNCIONAMIENTO.txt y docs/especificacion-evaluaciones.md.
 
 Git:
-- Git no estaba instalado en el entorno al auditarlo.
-- Debe instalarse Git/GitHub CLI solo si se necesita publicar.
+- Git está instalado y el repositorio local está configurado con origin/main.
+- Los cambios pendientes deben prepararse con `git add` selectivo (no `git add .`)
+  y revisarse antes de cualquier commit o push.
 - No crear visibilidad pública ni subir datos personales sin confirmar el destino.

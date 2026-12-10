@@ -1,0 +1,6 @@
+id_cliente,nombre,segmento,fecha_alta,ciudad
+C-1001,ACME Corp,Empresa,2026-01-10,Madrid
+C-1002,NOVA Ltd,Empresa,2026-01-11,Barcelona
+C-1003,ORION SL,Pyme,2026-01-12,Valencia
+C-1004,DELTA SA,Pyme,,Sevilla
+C-1005,ZENIT,Freelance,,Bilbao

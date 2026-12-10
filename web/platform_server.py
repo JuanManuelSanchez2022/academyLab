@@ -136,6 +136,57 @@ _stop_supervisor = threading.Event()
 _shutdown_requested = threading.Event()
 
 
+def _oauth_callback_html(callback_path: str) -> str:
+    """Intermediate page for OAuth callback.
+
+    Providers redirect via GET with ?code=...&state=.... This page
+    POSTs them back same-origin so SameSite=Strict cookies are sent.
+    No secrets are stored in localStorage; code/state are read from
+    the URL by JavaScript and immediately posted to the API.
+    """
+    return """<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Completando autenticaciÃ³n...</title>
+</head>
+<body>
+<script>
+(function() {
+    var params = new URLSearchParams(window.location.search);
+    var code = params.get("code") || "";
+    var state = params.get("state") || "";
+    if (!code || !state) {
+        window.location.replace("/auth/oauth-error?error=Par%C3%A1metros+de+OAuth+faltantes");
+        return;
+    }
+    fetch(window.location.pathname, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        credentials: "include",
+        body: JSON.stringify({code: code, state: state})
+    })
+    .then(function(response) {
+        if (response.ok) {
+            return response.json();
+        }
+        return response.json().then(function(err) {
+            throw new Error(err.error || "Error en la autenticaciÃ³n");
+        });
+    })
+    .then(function(data) {
+        // Cookie de autenticaciÃ³n ya estÃ¡ establecida por Set-Cookie
+        window.location.replace("/auth/oauth-success");
+    })
+    .catch(function(err) {
+        window.location.replace("/auth/oauth-error?error=" + encodeURIComponent(err.message || String(err)));
+    });
+})();
+</script>
+</body>
+</html>"""
+
+
 def _configured_idle_timeout():
     override = os.environ.get("AWS_ACADEMY_LAB_IDLE_TIMEOUT_SECONDS")
     if override is not None:
@@ -679,6 +730,28 @@ class Handler(BaseHTTPRequestHandler):
             status["environments"] = _environment_manager.registry.environments_for_course(course_id) if course_id else []
             self._send(200, {"ok": True, **status})
             return
+        # OAuth callback GET: providers redirect here with ?code=...&state=...
+        # Serve an intermediate page that POSTs back same-origin so cookies are sent.
+        if path in ("/api/auth/google/callback", "/api/auth/github/callback"):
+            query = parse_qs(urlparse(self.path).query)
+            code = query.get("code", [""])[0]
+            state = query.get("state", [""])[0]
+            if not code or not state:
+                self._send(400, {"ok": False, "error": "Parámetros de OAuth faltantes."})
+                return
+            html = _oauth_callback_html(path)
+            body = html.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+                pass
+            return
         self._send(404, {"error": "No encontrado"})
 
     def do_POST(self):
@@ -798,7 +871,8 @@ class Handler(BaseHTTPRequestHandler):
                     code = payload.get("code", "")
                     state = payload.get("state", "")
                     learner_id, _ = self._learner_session(create=True)
-                    result = oauth_service.handle_google_callback(code, state, browser_id=learner_id)
+                    session, _ = self._auth_session()
+                    result = oauth_service.handle_google_callback(code, state, browser_id=learner_id, auth_session=session)
                     set_cookie = result.pop("set_cookie", None)
                     # Link anonymous learner to authenticated user
                     learner_id, _ = self._learner_session()
@@ -813,7 +887,8 @@ class Handler(BaseHTTPRequestHandler):
                     code = payload.get("code", "")
                     state = payload.get("state", "")
                     learner_id, _ = self._learner_session(create=True)
-                    result = oauth_service.handle_github_callback(code, state, browser_id=learner_id)
+                    session, _ = self._auth_session()
+                    result = oauth_service.handle_github_callback(code, state, browser_id=learner_id, auth_session=session)
                     set_cookie = result.pop("set_cookie", None)
                     # Link anonymous learner to authenticated user
                     learner_id, _ = self._learner_session()
@@ -838,7 +913,11 @@ class Handler(BaseHTTPRequestHandler):
                         self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
                         return
                     learner_id, _ = self._learner_session(create=True)
-                    url, state = oauth_service.get_google_auth_url(user_id=session["user_id"], browser_id=learner_id)
+                    url, state = oauth_service.get_google_auth_url(
+                        browser_id=learner_id,
+                        user_id=session["user_id"],
+                        linking_session_id=session["session_id"],
+                    )
                     self._send(200, {"ok": True, "result": {"url": url, "state": state}})
                     return
                 elif path == "/api/auth/link/github":
@@ -847,7 +926,11 @@ class Handler(BaseHTTPRequestHandler):
                         self._send(401, {"ok": False, "error": "Sesión inválida o expirada."}, origin)
                         return
                     learner_id, _ = self._learner_session(create=True)
-                    url, state = oauth_service.get_github_auth_url(user_id=session["user_id"], browser_id=learner_id)
+                    url, state = oauth_service.get_github_auth_url(
+                        browser_id=learner_id,
+                        user_id=session["user_id"],
+                        linking_session_id=session["session_id"],
+                    )
                     self._send(200, {"ok": True, "result": {"url": url, "state": state}})
                     return
                 elif path == "/api/auth/unlink":

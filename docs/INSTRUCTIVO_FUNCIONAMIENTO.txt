@@ -1,7 +1,7 @@
 ACADEMYLAB - INSTRUCTIVO DE FUNCIONAMIENTO
 ==================================================
 
-Estado del documento: 2026-11-17
+Estado del documento: 2026-12-10
 Alcance: funcionamiento local comprobado y funciones que siguen pendientes.
 
 1. DESCRIPCION GENERAL
@@ -72,8 +72,10 @@ Los cursos Basicos disponibles son SQL, AWS, Redes, Python y Production Support.
 Cada modulo disponible tiene explicacion, ejemplo, dos practicas, verificacion,
 troubleshooting y evaluacion. AWS tiene seis modulos: Cloud Computing,
 Fundamentos de AWS, IAM, S3, Observabilidad e Integracion de soporte.
-AWS es conceptual, usa escenarios sinteticos y no accede a una cuenta. Redes no
-ejecuta diagnosticos reales.
+SQL tiene seis modulos: manejos de nulls, coalesce, inner join, left join,
+subquery, case expression, data quality y claves primarias, con validadores
+sobre datos sinteticos. AWS es conceptual, usa escenarios sinteticos y no
+accede a una cuenta. Redes no ejecuta diagnosticos reales.
 
 Linux aparece disponible cuando el servidor verifica Ubuntu real
 en WSL 2, un usuario no root y las herramientas requeridas. El curso integrado
@@ -248,8 +250,13 @@ de una solicitud. SQLite conserva sesiones (solo hash de token), cursos,
 modulos, ejercicios, intentos, respuestas, resultados, competencias y evidencias en:
   web\data\learning_progress.sqlite3
 La base se crea al iniciar el servidor principal. El perfil persiste en ese
-navegador; otro navegador crea otro perfil. No existen cuentas ni autenticacion
-de personas, sincronizacion entre equipos ni aislamiento multiusuario. Las
+navegador; otro navegador crea otro perfil. Existe autenticacion de personas
+con registro, verificacion de email, login, recuperacion de contraseña y RBAC.
+El administrador inicial se crea de forma segura en el primer arranque. Ademas,
+se soporta OAuth con Google y GitHub para vinculación de cuentas externas, con
+validacion obligatoria de browser_id, revalidacion de sesion durante la vinculacion
+y proteccion contra vincular identidades ya asociadas a otra cuenta. No existen
+cuentas sincronizadas entre equipos ni aislamiento multiusuario completo. Las
 practicas y evaluaciones requieren matricula y se habilitan en orden. Los
 puntajes se calculan en el servidor. El proyecto exige las competencias
 disponibles previas, pero no puede aprobarse ni otorgar competencia mientras
@@ -271,3 +278,8 @@ docs\especificacion-evaluaciones.md.
 - No se ejecutan consultas Athena ni operaciones AWS.
 - Los BAT no finalizan procesos Python ajenos.
 - No se han modificado los documentos protegidos de diagnostico y auditoria.
+- OAuth: browser_id es obligatorio para crear un state. Los callbacks de los
+  proveedores se sirven por GET con una pagina intermedia que reenvia por POST
+  same-origin, respetando cookies SameSite=Strict. Durante la vinculacion de
+  cuentas se revalida la sesion original y se rechaza vincular identidades de
+  OAuth ya asociadas a otra cuenta.

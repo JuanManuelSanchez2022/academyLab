@@ -313,10 +313,20 @@
             "WHERE",
             "ORDER BY",
             "GROUP BY",
-            "Agregaciones básicas"
+            "Agregaciones básicas",
+            "Claves primaria y foránea",
+            "NULL y valores ausentes",
+            "INNER JOIN y LEFT JOIN",
+            "Subconsultas y CASE",
+            "Calidad de datos"
           ],
           "module_ids": [
-            "sql-operational-queries"
+            "sql-operational-queries",
+            "sql-relational-foundations",
+            "sql-null-handling",
+            "sql-joins-relationships",
+            "sql-subqueries-case",
+            "sql-data-quality"
           ],
           "prerequisites": [],
           "competency_ids": [
@@ -711,6 +721,31 @@
       "level_id": "basic"
     },
     {
+      "id": "sql-relational-foundations",
+      "course_id": "sql",
+      "level_id": "basic"
+    },
+    {
+      "id": "sql-null-handling",
+      "course_id": "sql",
+      "level_id": "basic"
+    },
+    {
+      "id": "sql-joins-relationships",
+      "course_id": "sql",
+      "level_id": "basic"
+    },
+    {
+      "id": "sql-subqueries-case",
+      "course_id": "sql",
+      "level_id": "basic"
+    },
+    {
+      "id": "sql-data-quality",
+      "course_id": "sql",
+      "level_id": "basic"
+    },
+    {
       "id": "aws-cloud-computing-foundations",
       "course_id": "aws",
       "level_id": "basic"
@@ -926,6 +961,31 @@
     {
       "id": "sql-basics-assessment",
       "module_id": "sql-operational-queries",
+      "type": "conceptual"
+    },
+    {
+      "id": "sql-relational-assessment",
+      "module_id": "sql-relational-foundations",
+      "type": "conceptual"
+    },
+    {
+      "id": "sql-null-assessment",
+      "module_id": "sql-null-handling",
+      "type": "conceptual"
+    },
+    {
+      "id": "sql-joins-assessment",
+      "module_id": "sql-joins-relationships",
+      "type": "conceptual"
+    },
+    {
+      "id": "sql-subqueries-assessment",
+      "module_id": "sql-subqueries-case",
+      "type": "conceptual"
+    },
+    {
+      "id": "sql-quality-assessment",
+      "module_id": "sql-data-quality",
       "type": "conceptual"
     },
     {
