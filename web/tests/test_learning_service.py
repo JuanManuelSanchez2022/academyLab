@@ -72,6 +72,8 @@ class LearningServiceTests(unittest.TestCase):
             payload["answer"] = str(
                 output["counts"][field] if field == "ERROR" else output[field]
             )
+        elif exercise["type"] == "python_code":
+            payload["code"] = exercise.get("example_code", "")
         elif exercise["type"] == "incident_report":
             payload["answer"] = {
                 **exercise["accepted_answer"],
@@ -279,7 +281,7 @@ class LearningServiceTests(unittest.TestCase):
         for key in ("correct_option", "feedback_by_option", "validator", "accepted_answer", "review_topics"):
             self.assertNotIn(key, serialized)
         aws_course = learning_service.get_course("aws")
-        self.assertEqual(len(aws_course["modules"]), 6)
+        self.assertEqual(len(aws_course["modules"]), 9)
         aws_serialized = str(aws_course)
         for key in ("correct_option", "feedback_by_option", "validator", "accepted_answer", "required_terms", "review_topics"):
             self.assertNotIn(key, aws_serialized)

@@ -1,9 +1,15 @@
 """Content delivery, safe practice validators, and learner evaluation rules."""
 
+import ast
 import csv
+import io
 import json
+import os
 import re
 import sqlite3
+import subprocess
+import sys
+import tempfile
 import time
 import uuid
 from collections import Counter
@@ -25,6 +31,9 @@ COURSE_DATA = WEB_DIR / "course_data"
 MINIMUM_SCORE = 80
 MAX_QUERY_LENGTH = 4000
 MAX_TEXT_LENGTH = 2000
+MAX_CODE_LENGTH = 3000
+MAX_EXECUTION_STEPS = 100000
+PYTHON_EXEC_TIMEOUT_SECONDS = 5
 
 
 LEVEL_CONTENT_PATHS = {
@@ -238,6 +247,9 @@ def _public_content(value):
         "incorrect_feedback",
         "processor",
         "review_topics",
+        "expected_variable",
+        "expected_value",
+        "expected_output",
     }
     if isinstance(value, dict):
         return {
@@ -500,6 +512,14 @@ def _read_operations(path):
     return rows
 
 
+def _operations_as_dicts(path):
+    """Convierte las operaciones CSV a lista de dicts para ejercicios de código Python."""
+    return [
+        {"id_operacion": r[0], "cliente": r[1], "importe": r[2], "estado": r[3]}
+        for r in _read_operations(path)
+    ]
+
+
 def _read_events(path):
     from pathlib import Path
     path = Path(path)
@@ -603,6 +623,8 @@ def _execute_select(query, data_path, expected_validator):
             "sql_case_expression",
             "sql_data_quality",
             "sql_relational_pk_unique",
+            "sql_integration_orphan_orders",
+            "sql_integration_products_no_movement",
         }
         if expected_validator in business_validators:
             connection.execute(
@@ -807,6 +829,14 @@ def _validate_sql_result(validator, columns, rows):
             ["id_cliente", "cantidad"],
             [["C-1001", 1], ["C-1002", 1], ["C-1003", 1], ["C-1004", 1], ["C-1005", 1]],
         ),
+        "sql_integration_orphan_orders": (
+            ["id_pedido", "id_cliente", "estado"],
+            [["O-5005", "C-1005", "Pendiente"]],
+        ),
+        "sql_integration_products_no_movement": (
+            ["id_producto", "nombre"],
+            [["P-2005", "Impresora"]],
+        ),
     }
     expected_columns, expected_rows = expected[validator]
     normalized_rows = [
@@ -832,6 +862,283 @@ def _python_processor(processor_id, data_path):
             "total_rows": len(rows),
         }
     raise ValueError("Procesador de práctica no permitido.")
+
+
+# ---------------------------------------------------------------------------
+# Ejecución restringida de código Python del alumno (ETAPA 3)
+# ---------------------------------------------------------------------------
+
+_DISALLOWED_NODES = (
+    ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal,
+    ast.AsyncFunctionDef, ast.AsyncFor, ast.Await, ast.ClassDef,
+)
+
+_DISALLOWED_CALLS = {
+    "__import__", "eval", "exec", "compile", "open", "input",
+    "globals", "locals", "vars", "dir", "getattr", "setattr",
+    "delattr", "breakpoint",
+}
+
+_SAFE_BUILTINS = {
+    "abs": abs, "min": min, "max": max, "len": len, "range": range,
+    "enumerate": enumerate, "zip": zip, "sorted": sorted,
+    "sum": sum, "round": round, "int": int, "float": float,
+    "str": str, "bool": bool, "list": list, "dict": dict,
+    "set": set, "tuple": tuple, "print": print, "True": True, "False": False,
+    "None": None,
+}
+
+
+def _validate_python_ast(tree):
+    """Valida que el AST no contenga constructos peligrosos."""
+    for node in ast.walk(tree):
+        if isinstance(node, _DISALLOWED_NODES):
+            raise ValueError("Importaciones y constructos asíncronos no están permitidos en este ejercicio.")
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in _DISALLOWED_CALLS:
+                raise ValueError(f"La función '{func.id}' no está permitida.")
+            if isinstance(func, ast.Attribute):
+                # Bloquear acceso a atributos peligrosos (__class__, __globals__, etc.)
+                if func.attr.startswith("_"):
+                    raise ValueError("Acceso a atributos privados no permitido.")
+        if isinstance(node, ast.Attribute):
+            if node.attr.startswith("_"):
+                raise ValueError(f"Acceso al atributo '{node.attr}' no permitido.")
+            if node.attr in ("format", "format_map"):
+                # str.format resuelve atributos (incluidos dunder) desde el
+                # texto, incluso si la cadena se construye dinamicamente y
+                # evade el chequeo de literales anterior.
+                raise ValueError("El método de formato de texto no está permitido en este ejercicio.")
+        if isinstance(node, ast.Name) and node.id.startswith("__"):
+            raise ValueError("Identificadores con doble guión bajo no permitidos.")
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            # str.format resuelve atributos dentro de llaves sin producir
+            # nodos Attribute en el AST: "{0.__class__}".format(x) evadiria el
+            # chequeo anterior. Se bloquea ese patron en literales de texto.
+            if ".__" in node.value and "{" in node.value:
+                raise ValueError("Los accesos por formato de texto a atributos privados no están permitidos.")
+
+
+# Worker descartable: se ejecuta en un proceso hijo separado (``python -I -c``).
+# El proceso servidor nunca ejecuta el código del alumno en su propio espacio:
+# si el código se cuelga, agota memoria o crashea, solo muere el hijo y el
+# padre impone el timeout y lo termina. Esto protege la disponibilidad e
+# integridad del servidor, pero NO es un sandbox de sistema operativo: el hijo
+# corre con el mismo usuario del sistema. Por eso el entorno se documenta como
+# experimental/educativo y no como frontera de seguridad para producción.
+_PYTHON_WORKER_SOURCE = r"""
+import ast
+import builtins
+import io
+import json
+import sys
+
+MAX_STEPS = 100000
+
+_DISALLOWED_NODES = (
+    ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal,
+    ast.AsyncFunctionDef, ast.AsyncFor, ast.Await, ast.ClassDef,
+)
+_DISALLOWED_CALLS = {
+    "__import__", "eval", "exec", "compile", "open", "input",
+    "globals", "locals", "vars", "dir", "getattr", "setattr",
+    "delattr", "breakpoint",
+}
+_SAFE_NAMES = (
+    "abs", "min", "max", "len", "range", "enumerate", "zip", "sorted",
+    "sum", "round", "int", "float", "str", "bool", "list", "dict",
+    "set", "tuple", "print",
+)
+SAFE_BUILTINS = {name: getattr(builtins, name) for name in _SAFE_NAMES}
+SAFE_BUILTINS.update({"True": True, "False": False, "None": None})
+
+
+def _validate(tree):
+    for node in ast.walk(tree):
+        if isinstance(node, _DISALLOWED_NODES):
+            raise ValueError("Importaciones y constructos asincronos no estan permitidos en este ejercicio.")
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in _DISALLOWED_CALLS:
+                raise ValueError("La funcion '" + func.id + "' no esta permitida.")
+            if isinstance(func, ast.Attribute) and func.attr.startswith("_"):
+                raise ValueError("Acceso a atributos privados no permitido.")
+        if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
+            raise ValueError("Acceso al atributo '" + node.attr + "' no permitido.")
+        if isinstance(node, ast.Attribute) and node.attr in ("format", "format_map"):
+            raise ValueError("El metodo de formato de texto no esta permitido en este ejercicio.")
+        if isinstance(node, ast.Name) and node.id.startswith("__"):
+            raise ValueError("Identificadores con doble guion bajo no permitidos.")
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if ".__" in node.value and "{" in node.value:
+                raise ValueError("Los accesos por formato de texto a atributos privados no estan permitidos.")
+
+
+def _sanitize(value, depth=0):
+    if depth > 6:
+        return "<profundidad maxima>"
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, str):
+        return value[:1000] + "<truncado>" if len(value) > 1000 else value
+    if isinstance(value, (list, tuple)):
+        items = [_sanitize(item, depth + 1) for item in list(value)[:1000]]
+        return items + ["<truncado>"] if len(value) > 1000 else items
+    if isinstance(value, dict):
+        entries = list(value.items())[:200]
+        result = {str(k): _sanitize(v, depth + 1) for k, v in entries}
+        if len(value) > 200:
+            result["<truncado>"] = True
+        return result
+    if isinstance(value, (set, frozenset)):
+        return [_sanitize(item, depth + 1) for item in list(value)[:1000]]
+    return "<no serializable>"
+
+
+def _emit(payload):
+    sys.stdout.write("\n__ACADEMY_RESULT__" + json.dumps(payload) + "\n")
+    sys.stdout.flush()
+
+
+def _main():
+    payload = json.load(sys.stdin)
+    code = payload.get("code", "")
+    datos = payload.get("datos") or []
+    try:
+        tree = ast.parse(code, mode="exec")
+    except SyntaxError as exc:
+        _emit({"ok": False, "kind": "syntax",
+               "message": "Error de sintaxis: " + str(exc.msg) + " (linea " + str(exc.lineno) + ")."})
+        return
+    try:
+        _validate(tree)
+    except ValueError as exc:
+        _emit({"ok": False, "kind": "validation", "message": str(exc)})
+        return
+
+    buffer = io.StringIO()
+    counter = [0]
+
+    def _tracer(frame, event, arg):
+        if event == "line":
+            counter[0] += 1
+            if counter[0] > MAX_STEPS:
+                raise RuntimeError("Se excedio el limite de pasos de ejecucion. Revisa bucles infinitos.")
+        return _tracer
+
+    exec_globals = {"__builtins__": SAFE_BUILTINS, "__name__": "__main__"}
+    exec_locals = {"datos": datos}
+    real_stdout = sys.stdout
+    error_payload = None
+    try:
+        sys.stdout = buffer
+        sys.settrace(_tracer)
+        exec(compile(tree, "<exercise>", "exec"), exec_globals, exec_locals)
+    except RuntimeError as exc:
+        error_payload = {"ok": False, "kind": "runtime", "message": str(exc)}
+    except Exception as exc:
+        error_payload = {"ok": False, "kind": "runtime",
+                         "message": "Error durante la ejecucion: " + type(exc).__name__ + ": " + str(exc)}
+    finally:
+        sys.settrace(None)
+        sys.stdout = real_stdout
+    if error_payload is not None:
+        _emit(error_payload)
+        return
+
+    captured = buffer.getvalue()
+    if len(captured) > 5000:
+        captured = captured[:5000] + "\n[Salida truncada]"
+    user_vars = {}
+    for key, value in exec_locals.items():
+        if key.startswith("_") or key == "datos" or callable(value):
+            continue
+        user_vars[key] = _sanitize(value)
+    _emit({"ok": True, "output": captured, "variables": user_vars})
+
+
+_main()
+"""
+
+
+def _execute_python_code(code_text, provided_data=None):
+    """Ejecuta código Python del alumno en un proceso hijo aislado y desechable.
+
+    El código nunca se ejecuta en el proceso servidor: se valida con AST,
+    se envía a un worker (``sys.executable -I -c``) con builtins restringidos
+    y límite de pasos, y el padre impone un timeout tras el cual termina el
+    hijo. Un cuelgue, un consumo excesivo de memoria o un crash del código
+    del alumno solo afecta al hijo.
+
+    Limitación honesta: el hijo corre con el mismo usuario del sistema
+    operativo, sin jaula de sistema (sin permisos reducidos ni namespapes).
+    Es aislamiento de proceso para proteger al servidor, no un sandbox
+    completo frente a evasiones AST en un entorno público/hostil.
+
+    Args:
+        code_text: Código fuente proporcionado por el alumno.
+        provided_data: Datos sintéticos disponibles como variable `datos`
+                       (lista de diccionarios serializables).
+
+    Returns:
+        dict con claves: output (str), variables (dict)
+    """
+    if not isinstance(code_text, str) or not code_text.strip():
+        raise ValueError("El código no puede estar vacío.")
+    if len(code_text) > MAX_CODE_LENGTH:
+        raise ValueError(f"El código excede la longitud máxima de {MAX_CODE_LENGTH} caracteres.")
+
+    try:
+        tree = ast.parse(code_text, mode="exec")
+    except SyntaxError as exc:
+        raise ValueError(f"Error de sintaxis: {exc.msg} (línea {exc.lineno}).") from exc
+
+    _validate_python_ast(tree)
+
+    payload = json.dumps({"code": code_text, "datos": provided_data or []})
+    env_whitelist = ("PATH", "PATHEXT", "SystemRoot", "windir", "TEMP", "TMP", "COMSPEC")
+    child_env = {key: os.environ[key] for key in env_whitelist if key in os.environ}
+    child_env.update({"PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"})
+    try:
+        completed = subprocess.run(
+            [sys.executable, "-I", "-c", _PYTHON_WORKER_SOURCE],
+            input=payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=PYTHON_EXEC_TIMEOUT_SECONDS,
+            cwd=tempfile.gettempdir(),
+            env=child_env,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(
+            "Se excedió el tiempo máximo de ejecución "
+            f"({PYTHON_EXEC_TIMEOUT_SECONDS} s). Revisa bucles infinitos o cálculos muy pesados."
+        ) from exc
+    except OSError as exc:
+        raise ValueError(f"No se pudo iniciar el entorno de práctica: {exc}") from exc
+
+    marker = "\n__ACADEMY_RESULT__"
+    stdout_text = completed.stdout or ""
+    if len(stdout_text) > 1_000_000:
+        raise ValueError("La salida del entorno de práctica excedió el tamaño máximo permitido.")
+    if marker not in stdout_text:
+        detail = (completed.stderr or "").strip()[-300:]
+        raise ValueError(
+            "El entorno de práctica terminó inesperadamente."
+            + (f" Detalle: {detail}" if detail else "")
+        )
+    result_json = stdout_text.rsplit(marker, 1)[1].strip()
+    try:
+        worker_result = json.loads(result_json)
+    except json.JSONDecodeError as exc:
+        raise ValueError("El entorno de práctica devolvió un resultado inválido.") from exc
+
+    if not worker_result.get("ok"):
+        raise ValueError(str(worker_result.get("message") or "Error durante la ejecución."))
+    return {"output": worker_result.get("output", ""), "variables": worker_result.get("variables", {})}
 
 
 def _exercise(module, exercise_id):
@@ -966,6 +1273,30 @@ def submit_exercise(payload):
                 else f"El procesador Python devolvió {actual_value}; compara tu respuesta y revisa cómo se filtran las filas."
             )
             answer_payload = {"answer": answer}
+        elif exercise["type"] == "python_code":
+            code_text = _safe_text(payload.get("code"), "código Python", MAX_CODE_LENGTH)
+            provided = _operations_as_dicts(COURSE_DATA / "basic_operations.csv")
+            exec_result = _execute_python_code(code_text, provided)
+            execution_result = exec_result
+            expected_var = exercise.get("expected_variable")
+            expected_value = exercise.get("expected_value")
+            if expected_var is not None:
+                actual = exec_result["variables"].get(expected_var)
+                correct = actual == expected_value
+                feedback = (
+                    f"Correcto: la variable '{expected_var}' vale {actual!r}."
+                    if correct
+                    else f"La variable '{expected_var}' vale {actual!r}; se esperaba {expected_value!r}. Revisa tu lógica."
+                )
+            else:
+                expected_output = exercise.get("expected_output", "")
+                correct = expected_output in exec_result["output"]
+                feedback = (
+                    "Correcto: la salida contiene el resultado esperado."
+                    if correct
+                    else "La salida no contiene el resultado esperado. Revisa los valores impresos."
+                )
+            answer_payload = {"code": code_text}
         elif exercise["type"] == "incident_report":
             answer = payload.get("answer")
             correct, feedback, execution_result = _validate_incident_report(exercise, answer)
@@ -1371,6 +1702,12 @@ def validate_catalog():
                         or any(not isinstance(command, str) or not command for command in exercise["commands"])
                     ):
                         raise ValueError(f"El ejercicio de terminal {exercise['id']} no es válido.")
+                elif exercise["type"] == "python_code":
+                    if (
+                        not exercise.get("expected_variable")
+                        or "expected_value" not in exercise
+                    ) and not exercise.get("expected_output"):
+                        raise ValueError(f"El ejercicio de código Python {exercise['id']} no tiene criterio de verificación.")
                 elif exercise["type"] not in {"sql_query", "python_result"}:
                     raise ValueError(f"El ejercicio {exercise['id']} tiene un tipo no permitido.")
     basic_module_ids = {

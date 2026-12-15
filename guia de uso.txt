@@ -126,13 +126,25 @@ Linux usa una terminal real a través de WSL. Los botones ejecutan actividades
 predefinidas; no aceptan una cadena de shell escrita por el usuario.
 
 Cursos Básicos verificables:
-- Redes: escenarios conceptuales de IP, DNS, HTTP/HTTPS y puertos.
-- SQL: seis módulos con consultas sobre SQLite sintético (nulls, coalesce,
-  inner join, left join, subquery, case expression, data quality, claves primarias).
-- AWS: seis módulos con escenarios locales, sin credenciales ni llamadas a AWS.
-- Python: procesadores locales sobre datos sintéticos, sin código arbitrario.
-- Production Support: triage, tickets, evidencias y documentación.
-- Linux: nueve módulos y 18 prácticas reales en Ubuntu 26.04.1/WSL 2.
+- Redes: nueve módulos con escenarios conceptuales de IP, DNS, HTTP/HTTPS y
+  puertos, incluidos tres diagnósticos simulados (sin ejecutar red real).
+- SQL: siete módulos con consultas sobre SQLite sintético en memoria y solo
+  lectura (un autorizador deniega escrituras; nulls, coalesce, inner join, left
+  join, subquery, case expression, data quality, claves primarias e
+  investigación e integración).
+- AWS: nueve módulos con escenarios locales y diagnósticos simulados de IAM, S3
+  y CloudWatch, sin credenciales ni llamadas a AWS.
+- Python: ocho módulos sobre datos sintéticos. Los dos módulos de codificación
+  ejecutan código escrito por el estudiante en un proceso separado con validación
+  AST, builtins restringidos, timeout de 5 s y límite de pasos; es un entorno
+  experimental educativo (sin imports ni acceso a archivos), no un sandbox de
+  producción. No debe exponerse a ejecución pública de código hasta implementar
+  un aislamiento real a nivel de sistema operativo.
+- Production Support: siete módulos de triage, tickets, evidencias, documentación
+  e incidente abierto con informe estructurado.
+- Linux: diez módulos; los de terminal usan el motor virtual (sistema de archivos
+  en memoria, sin WSL) y las prácticas restantes son 18 reales en Ubuntu
+  26.04.1/WSL 2. Total Basic: 50 módulos en seis rutas.
 
 7. LABORATORIOS
 
@@ -255,7 +267,7 @@ competencia automáticamente.
 13. Abre Mi progreso para revisar intentos y competencias.
 
 Resultados comprobados durante la auditoría:
-- 28 pruebas educativas PASS.
+- Suite web/tests: 344 pruebas PASS (incluye motor Linux virtual 126/126).
 - LAB 01: 8 pruebas PASS.
 - 18 prácticas Linux reales PASS.
 - Proyecto Linux: PX-510 y PX-513 ERROR; PX-511 PENDIENTE.

@@ -74,7 +74,9 @@ Catálogos:
 - web/catalog/learning_catalog.json: perfiles, rutas, niveles, cursos, estados,
   competencias y dependencias.
 - web/catalog/basic_courses.json: cursos de práctica disponibles. SQL Básico tiene
-  seis módulos con prácticas guiadas, independientes, validadores y evaluaciones.
+  siete módulos con prácticas guiadas, independientes, validadores y evaluaciones.
+  Conteos Basic actuales: SQL 7, AWS 9, Redes 9, Python 8, Production Support 7;
+  Linux (catálogo separado) tiene 10 módulos. Total Basic: 50 módulos en seis rutas.
 - web/catalog/linux_basic.json: módulos, prácticas y evaluaciones Linux.
 
 Linux:
@@ -82,6 +84,10 @@ Linux:
 - Solo ejecuta identificadores allowlisted y scripts fijos.
 - El navegador no puede enviar comandos libres.
 - Los ejercicios usan directorios aislados bajo /home/juan/academyLab.
+- web/linux_virtual_engine.py ofrece una terminal virtual con sistema de
+  archivos en memoria (echo, cat, wc, grep, head, tail, find; redirecciones >
+  y >>) para los módulos de terminal, sin requerir WSL. Las prácticas
+  allowlisted restantes siguen ejecutándose en Ubuntu real.
 
 Pruebas:
 - unittest en web/tests/.
@@ -133,9 +139,13 @@ Verificado y funcional:
 - Selector Básico, Intermedio y Avanzado.
 - Catálogo estructurado por ruta y nivel.
 - Intermedio y Avanzado bloqueados por prerrequisitos.
-- Cursos Básicos disponibles: Redes, SQL (seis módulos con prácticas y validadores),
-  AWS, Python y Production Support.
+- Cursos Básicos disponibles: Redes (9 módulos), SQL (siete módulos con prácticas
+  y validadores), AWS (9 módulos), Python (8 módulos) y Production Support
+  (7 módulos).
 - Linux disponible y ejecutable con Ubuntu 26.04.1 real en WSL 2.
+- Production Support incluye el módulo «Incidente abierto»: informe estructurado
+  con impacto, evidencia, hipótesis descartada, causa probable (no confirmada) y
+  siguiente paso verificable.
 - LAB 01 operativo bajo demanda y aislamiento de sus pruebas.
 - Progreso SQLite por sesión local.
 - Intentos ilimitados con historial.
@@ -153,6 +163,13 @@ En desarrollo o parcial:
 - Autenticación y autorización implementadas (registro, verificación de email,
   login, sesiones, RBAC, OAuth Google/GitHub, vinculación de cuentas). No es aún
   un sistema multiusuario sincronizado entre equipos.
+- Ejecución de código Python del estudiante (dos módulos Basic de codificación):
+  entorno experimental educativo en un proceso hijo separado, con validación AST,
+  builtins restringidos, timeout de 5 s y límite de pasos. No es un sandbox de
+  producción: el hijo trabaja con el mismo usuario del sistema operativo y solo
+  debe usarse en localhost con datos sintéticos. No debe exponerse a ejecución
+  pública de código hasta implementar un aislamiento real a nivel de sistema
+  operativo.
 
 Pendiente o planificado:
 - Certificaciones profesionales.
@@ -183,10 +200,11 @@ Resultado verificado al auditar:
 - Evidencias normal.json y multi_event.json se generan sin alterar la evidencia
   original más allá de las pruebas previstas.
 
-Las pruebas web de plataforma dieron 28/28 OK después de incorporar Ubuntu
-24.04. Incluyen sesión, rutas, persistencia, prerrequisitos, feedback,
-evaluaciones, bloqueo de Linux, rechazo de comandos de navegador y criterio
-Linux del proyecto.
+La suite web/tests da 344/344 PASS (pytest; también recolectable con unittest).
+Incluyen sesión, rutas, persistencia, prerrequisitos, feedback, evaluaciones,
+bloqueo de Linux, rechazo de comandos de navegador, criterio Linux del proyecto,
+el motor Linux virtual (126/126), los cursos Basic y la ejecución restringida de
+código Python del estudiante.
 
 Las 18 prácticas Linux allowlisted fueron ejecutadas realmente en Ubuntu
 26.04.1/WSL 2 y dieron PASS en la auditoría. El análisis integrador real de

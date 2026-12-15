@@ -68,21 +68,33 @@ Los estados visibles reflejan el estado del contenido:
 - Pendiente de entorno: requiere un entorno real que aun no esta disponible.
 - Bloqueado por requisitos previos: requiere competencias previas aprobadas.
 
-Los cursos Basicos disponibles son SQL, AWS, Redes, Python y Production Support.
-Cada modulo disponible tiene explicacion, ejemplo, dos practicas, verificacion,
-troubleshooting y evaluacion. AWS tiene seis modulos: Cloud Computing,
-Fundamentos de AWS, IAM, S3, Observabilidad e Integracion de soporte.
-SQL tiene seis modulos: manejos de nulls, coalesce, inner join, left join,
-subquery, case expression, data quality y claves primarias, con validadores
-sobre datos sinteticos. AWS es conceptual, usa escenarios sinteticos y no
-accede a una cuenta. Redes no ejecuta diagnosticos reales.
+Los cursos Basicos disponibles son SQL, AWS, Redes, Python y Production Support,
+con 7, 9, 9, 8 y 7 modulos respectivamente. Junto con los diez modulos de Linux,
+Basic suma 50 modulos en seis rutas. Production Support incluye un incidente
+abierto: el alumno documenta impacto, evidencia, hipotesis descartada, causa
+probable (no confirmada) y un siguiente paso verificable. Cada modulo disponible tiene
+explicacion, ejemplo, dos practicas, verificacion, troubleshooting y evaluacion.
+AWS tiene nueve modulos: Cloud Computing, Fundamentos de AWS, IAM, S3,
+Observabilidad, Integracion de soporte y los diagnosticos simulados de IAM, S3 y
+CloudWatch. SQL tiene siete modulos: manejos de nulls, coalesce, inner join,
+left join, subquery, case expression, data quality y claves primarias, mas
+Investigacion e integracion, con validadores sobre datos sinteticos en SQLite
+en memoria de solo lectura (un autorizador deniega toda escritura y solo
+permite tablas y funciones de una lista cerrada). Redes tiene
+nueve modulos, incluidos tres diagnosticos simulados de DNS, conectividad y HTTP.
+Python tiene ocho modulos; dos de codificacion ejecutan codigo del estudiante en
+un proceso separado restringido (ver seccion 10). AWS y Redes son conceptuales o
+de diagnostico simulado: usan escenarios sinteticos, no acceden a una cuenta y
+Redes no ejecuta diagnosticos reales.
 
 Linux aparece disponible cuando el servidor verifica Ubuntu real
 en WSL 2, un usuario no root y las herramientas requeridas. El curso integrado
-tiene nueve modulos y 18 practicas predefinidas. Sus acciones se ejecutan en
+tiene diez modulos y 18 practicas predefinidas. Sus acciones se ejecutan en
 Ubuntu real mediante el backend; no se aceptan comandos del navegador. La ruta
 Basica completa y su proyecto integrador no se consideran aprobados mientras
-falte la competencia Linux demostrada.
+falte la competencia Linux demostrada. Los modulos de terminal usan ademas un
+motor virtual con sistema de archivos en memoria (echo, cat, wc, grep, head,
+tail y find, con redirecciones > y >>) que no requiere WSL.
 
 El proyecto integrador Basico ya ofrece fixtures sinteticos y verifica los
 criterios de logs, una consulta SQL de cantidades e importes, Python predefinido
@@ -283,3 +295,15 @@ docs\especificacion-evaluaciones.md.
   same-origin, respetando cookies SameSite=Strict. Durante la vinculacion de
   cuentas se revalida la sesion original y se rechaza vincular identidades de
   OAuth ya asociadas a otra cuenta.
+- Codigo Python del estudiante: dos modulos Basic ejecutan codigo en un proceso
+  hijo separado (sys.executable -I) tras validar el AST (sin imports, sin clases,
+  sin eval/exec/open y sin atributos ni nombres privados), con builtins
+  restringidos, timeout de 5 s, limite de 100000 pasos, salida acotada y un
+  directorio temporal de trabajo con variables de entorno minimas.
+- Ese aislamiento es experimental y educativo: el hijo corre con el mismo usuario
+  del sistema operativo, sin namespaces ni permisos separados, y no es un sandbox
+  de produccion ni una frontera de seguridad completa. Solo debe usarse en
+  localhost con datos sinteticos. No debe exponerse a ejecucion publica de
+  codigo hasta implementar un aislamiento real a nivel de sistema operativo.
+- Suite de pruebas: web/tests suma 344 pruebas PASS, incluido el motor Linux
+  virtual (126/126); se ejecuta con pytest o unittest.

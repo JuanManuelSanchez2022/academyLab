@@ -359,6 +359,63 @@
             ],
             "review_topics": {"q1": "COUNT y NULL", "q2": "Filas huérfanas", "q3": "COUNT vs COUNT(columna)", "q4": "SUM con NULL", "q5": "AVG con NULL"}
           }
+        },
+        {
+          "id": "sql-integration-investigation",
+          "title": "Investigación integradora: huérfanos, nulos y relaciones inconsistentes",
+          "objective": "Combinar JOINs, subconsultas, CASE y detección de anomalías para investigar problemas de datos: pedidos sin detalle, productos sin movimientos y relaciones inconsistentes.",
+          "concepts": ["LEFT JOIN con IS NULL", "Detección de huérfanos", "Subconsulta EXISTS/IN", "CASE con agregación", "Registros duplicados", "Análisis de diferencias"],
+          "explanation": [
+            "Un pedido sin detalle es una fila en orders que no tiene coincidencia en order_items. Se detecta con LEFT JOIN desde orders hacia order_items y filtrando donde el lado derecho es NULL.",
+            "Un producto sin movimientos es una fila en products que no aparece en inventory. También se detecta con LEFT JOIN y IS NULL.",
+            "Combinar INNER JOIN con WHERE y GROUP BY permite resumir por cliente el total de pedidos completados, ignorando pedidos cancelados o con total NULL.",
+            "Para investigar diferencias entre lo esperado y lo observado, se comparan conteos con y sin JOIN, y se verifica si faltan claves foráneas o hay valores NULL en campos obligatorios."
+          ],
+          "worked_example": {
+            "title": "Detectar un pedido sin detalle",
+            "steps": [
+              "Unir orders con order_items usando LEFT JOIN por id_pedido.",
+              "Filtrar donde id_item es NULL: esos pedidos no tienen detalle en order_items.",
+              "Identificar el pedido O-5005 que no aparece en order_items."
+            ],
+            "query": "SELECT o.id_pedido, o.id_cliente, o.estado FROM orders o LEFT JOIN order_items oi ON o.id_pedido = oi.id_pedido WHERE oi.id_item IS NULL ORDER BY o.id_pedido;",
+            "result": "Se identifica el pedido huérfano O-5005 sin detalle asociado."
+          },
+          "guided_practice": {
+            "id": "sql-integration-guided-orphans",
+            "type": "sql_query",
+            "title": "Pedidos sin detalle asociado",
+            "instructions": "Escribe una consulta que devuelva id_pedido, id_cliente y estado de los pedidos que no tienen ningún detalle en order_items, ordenados por id_pedido.",
+            "prompt": "Usa LEFT JOIN desde orders hacia order_items y filtra donde el lado derecho es NULL.",
+            "validator": "sql_integration_orphan_orders",
+            "example_query": "SELECT o.id_pedido, o.id_cliente, o.estado FROM orders o LEFT JOIN order_items oi ON o.id_pedido = oi.id_pedido WHERE oi.id_item IS NULL ORDER BY o.id_pedido;"
+          },
+          "independent_practice": {
+            "id": "sql-integration-independent-products",
+            "type": "sql_query",
+            "title": "Productos sin movimientos de inventario",
+            "instructions": "Escribe una consulta que devuelva id_producto y nombre de los productos que no tienen ningún movimiento en inventory, ordenados por id_producto.",
+            "prompt": "Usa LEFT JOIN desde products hacia inventory y filtra donde el lado derecho es NULL.",
+            "validator": "sql_integration_products_no_movement",
+            "example_query": "SELECT p.id_producto, p.nombre FROM products p LEFT JOIN inventory i ON p.id_producto = i.id_producto WHERE i.id_inventario IS NULL ORDER BY p.id_producto;"
+          },
+          "verification": "El motor ejecuta consultas integradoras en SQLite de solo lectura y compara columnas y filas exactamente. Las consultas deben usar LEFT JOIN con IS NULL.",
+          "common_errors": [
+            {"error": "Usar INNER JOIN para detectar huérfanos.", "cause": "INNER JOIN descarta las filas sin coincidencia, que son justamente las que se buscan.", "recovery": "Usa LEFT JOIN y filtra el lado derecho con IS NULL."},
+            {"error": "Olvidar DISTINCT o agrupar cuando se usa LEFT JOIN con una tabla de detalle.", "cause": "Un pedido con múltiples detalles genera múltiples filas en el JOIN.", "recovery": "Cuando se unen tablas con posible duplicación, considera GROUP BY o DISTINCT en la consulta."}
+          ],
+          "assessment": {
+            "id": "sql-integration-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "si1", "prompt": "¿Cómo se detectan pedidos sin detalle en order_items?", "options": [{"id": "left-null", "label": "Con LEFT JOIN de orders a order_items filtrando donde id_item es NULL"}, {"id": "inner", "label": "Con INNER JOIN y contando resultados"}, {"id": "subquery-eq", "label": "Con una subconsulta usando el operador = para cada pedido"}], "correct_option": "left-null", "feedback_by_option": {"left-null": "Correcto: LEFT JOIN conserva los pedidos sin detalle y el filtro IS NULL los identifica.", "inner": "INNER JOIN elimina los huérfanos del resultado.", "subquery-eq": "Las subconsultas con = no detectan ausencia de coincidencias."}},
+              {"id": "si2", "prompt": "¿Qué problema aparece al unir orders con order_items sin agrupar?", "options": [{"id": "duplicados", "label": "Un pedido con varios detalles genera varias filas (duplicación por JOIN)"}, {"id": "nulos", "label": "Todos los importes se convierten en NULL"}, {"id": "error", "label": "La consulta falla con un error de sintaxis"}], "correct_option": "duplicados", "feedback_by_option": {"duplicados": "Correcto: si un pedido tiene 2 detalles, el JOIN devuelve 2 filas para ese pedido.", "nulos": "El JOIN no convierte valores en NULL salvo en LEFT JOIN sin coincidencia.", "error": "La consulta es válida; solo hay duplicación de filas."}},
+              {"id": "si3", "prompt": "¿Qué hace COUNT(columna) con valores NULL?", "options": [{"id": "ignora", "label": "Ignora los NULL y cuenta solo valores presentes"}, {"id": "cuenta", "label": "Cuenta los NULL como filas válidas"}, {"id": "error", "label": "Produce un error"}], "correct_option": "ignora", "feedback_by_option": {"ignora": "Correcto: COUNT(columna) omite valores NULL.", "cuenta": "COUNT(*) cuenta todas las filas; COUNT(columna) ignora NULL.", "error": "COUNT(columna) no falla con NULL; los ignora."}},
+              {"id": "si4", "prompt": "¿Qué significa que un producto no tenga movimientos en inventory?", "options": [{"id": "sin-movimiento", "label": "Su clave no aparece en inventory: nunca tuvo entradas ni salidas registradas"}, {"id": "eliminado", "label": "El producto fue eliminado de products"}, {"id": "stock-cero", "label": "Su stock_actual es cero"}], "correct_option": "sin-movimiento", "feedback_by_option": {"sin-movimiento": "Correcto: LEFT JOIN con IS NULL detecta productos sin ninguna fila en inventory.", "eliminado": "Si estuviera eliminado, no aparecería en products.", "stock-cero": "Un producto puede tener stock cero pero sí tener movimientos registrados."}},
+              {"id": "si5", "prompt": "¿Para qué sirve GROUP BY después de un LEFT JOIN?", "options": [{"id": "agrupar", "label": "Para consolidar filas duplicadas por el JOIN en una fila por grupo"}, {"id": "ordenar", "label": "Para ordenar el resultado alfabéticamente"}, {"id": "filtrar", "label": "Para eliminar filas con NULL"}], "correct_option": "agrupar", "feedback_by_option": {"agrupar": "Correcto: GROUP BY consolida las filas generadas por el JOIN en una por entidad.", "ordenar": "Ordenar lo hace ORDER BY, no GROUP BY.", "filtrar": "Filtrar lo hace WHERE; GROUP BY agrupa."}}
+            ],
+            "review_topics": {"si1": "Detección de huérfanos con LEFT JOIN", "si2": "Duplicación por JOIN", "si3": "COUNT y NULL", "si4": "Productos sin movimientos", "si5": "GROUP BY tras JOIN"}
+          }
         }
       ]
     },
@@ -801,6 +858,223 @@
               {"id": "x5", "prompt": "¿Qué acción debe proponer el informe de soporte?", "options": [{"id": "authorized", "label": "Pedir correlación autorizada de identidad, acción, recurso y señales; documentar datos faltantes"}, {"id": "policy-change", "label": "Cambiar la política para probar una hipótesis"}, {"id": "close", "label": "Cerrar el ticket como resuelto sin verificar"}], "correct_option": "authorized", "feedback_by_option": {"authorized": "Correcto: el siguiente paso conserva controles y permite confirmar evidencia.", "policy-change": "No se autoriza modificar permisos para diagnosticar.", "close": "No se confirmó resolución ni causa."}}
             ],
             "review_topics": {"x1": "Hechos observados y alcance", "x2": "Buckets y claves S3", "x3": "Logs, métricas y alarmas", "x4": "Correlación e hipótesis", "x5": "Escalamiento seguro y documentación"}
+          }
+        },
+        {
+          "id": "aws-iam-diagnostico",
+          "title": "Diagnóstico de acceso IAM",
+          "objective": "Interpretar usuarios, roles y políticas sintéticas para identificar configuraciones de acceso incorrectas y proponer verificaciones sin ampliar permisos.",
+          "concepts": ["Usuarios", "Roles", "Políticas", "Allow y Deny explícitos", "Mínimo privilegio", "AccessDenied", "ARN de recurso"],
+          "explanation": [
+            "Una política IAM contiene declaraciones que permiten o deniegan acciones sobre recursos. Una declaración Allow no garantiza acceso si existe una Deny explícita o un límite de permisos.",
+            "El ARN identifica un recurso: arn:aws:s3:::bucket/prefix/objeto. Comparar el ARN de la solicitud con el patrón del recurso en la política es el primer paso de diagnóstico.",
+            "Evaluar el contexto completo: identidad (usuario o rol), acción (s3:GetObject, s3:PutObject, etc.), recurso (ARN) y condiciones (hora, IP, MFA).",
+            "Ante un AccessDenied, conservar el mensaje exacto, la identidad reportada, la acción, el recurso y la hora. No agregar comodines ni repetir la operación con otra identidad."
+          ],
+          "worked_example": {
+            "title": "Comparar una solicitud con una política sintética",
+            "steps": [
+              "La política permite s3:GetObject sobre arn:aws:s3:::nimbus-demo/reportes/*.",
+              "La solicitud es GetObject para arn:aws:s3:::nimbus-demo/reportes/mensual.pdf.",
+              "Acción y patrón del recurso coinciden, pero eso solo indica que la declaración se aplica; no descarta una Deny u otro control.",
+              "Documentar la coincidencia y solicitar revisión autorizada del contexto completo."
+            ],
+            "result": "Se verifica que acción y recurso coinciden sin asumir que el acceso está concedido."
+          },
+          "guided_practice": {
+            "id": "aws-iam-diag-guided-policy",
+            "type": "choice",
+            "title": "Evaluar coincidencia de política",
+            "instructions": "Los ARN y políticas son ficticios. Considera solo si la declaración coincide con la solicitud observada.",
+            "prompt": "Política Allow: acción s3:PutObject, recurso arn:aws:s3:::nimbus-demo/entradas/*. Solicitud: usuario soporte-01, acción s3:PutObject, recurso arn:aws:s3:::nimbus-demo/entradas/log.csv. ¿Qué describe la declaración?",
+            "options": [
+              {"id": "matches", "label": "La acción y el patrón del recurso coinciden con la solicitud observada"},
+              {"id": "all-actions", "label": "Permite todas las acciones S3 sobre cualquier bucket"},
+              {"id": "deny", "label": "La declaración deniega explícitamente la escritura"}
+            ],
+            "correct_option": "matches",
+            "feedback_by_option": {
+              "matches": "Correcto: acción s3:PutObject y patrón del recurso coinciden; aún podrían aplicar otros controles.",
+              "all-actions": "La acción y el recurso están limitados, no son comodines.",
+              "deny": "La declaración es Allow, no Deny."
+            }
+          },
+          "independent_practice": {
+            "id": "aws-iam-diag-independent-access",
+            "type": "choice",
+            "title": "Diagnosticar AccessDenied",
+            "instructions": "No proporciones credenciales ni propongas permisos amplios.",
+            "prompt": "Una aplicación reporta AccessDenied al intentar s3:GetObject sobre arn:aws:s3:::nimbus-demo/respaldos/copia.zip. La política de la identidad permite s3:GetObject sobre arn:aws:s3:::nimbus-demo/operaciones/*. ¿Qué es lo más probable?",
+            "options": [
+              {"id": "recurso-distinto", "label": "El ARN del recurso no coincide con el patrón permitido en la política"},
+              {"id": "todos-los-buckets", "label": "El usuario necesita permisos sobre todos los buckets S3"},
+              {"id": "eliminar-recurso", "label": "El objeto debe eliminarse y crearse de nuevo"}
+            ],
+            "correct_option": "recurso-distinto",
+            "feedback_by_option": {
+              "recurso-distinto": "Correcto: el objeto está en respaldos/, pero la política solo cubre operaciones/. Es un desacuerdo de ARN.",
+              "todos-los-buckets": "Viola el mínimo privilegio y no está autorizado.",
+              "eliminar-recurso": "No resuelve el problema de autorización y no es una acción de soporte."
+            }
+          },
+          "verification": "Se evalúa la interpretación de políticas y ARN ficticios; no se crean ni modifican usuarios, roles ni políticas reales.",
+          "common_errors": [
+            {"error": "Tratar Allow como garantía de acceso.", "cause": "Una Deny explícita o un límite de permisos puede anular el Allow.", "recovery": "Evalúa el contexto completo: identidad, acción, recurso y condiciones."},
+            {"error": "Resolver AccessDenied con comodines.", "cause": "Agregar s3:* amplía permisos sin evidencia y viola el mínimo privilegio.", "recovery": "Pide al responsable autorizado que revise la política y el contexto."}
+          ],
+          "assessment": {
+            "id": "aws-iam-diag-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "d1", "prompt": "¿Qué información es segura incluir en un ticket de AccessDenied?", "options": [{"id": "contexto", "label": "Identidad, acción, recurso, región, hora y mensaje exacto"}, {"id": "credenciales", "label": "La clave secreta de la identidad"}, {"id": "comodin", "label": "Una política propuesta con s3:* para probar"}], "correct_option": "contexto", "feedback_by_option": {"contexto": "Correcto: permite la revisión sin exponer secretos ni cambiar permisos.", "credenciales": "Las credenciales nunca deben incluirse en un ticket.", "comodin": "No se deben proponer permisos amplios para diagnosticar."}},
+              {"id": "d2", "prompt": "¿Qué indica una declaración Deny explícita en IAM?", "options": [{"id": "anula", "label": "Anula cualquier Allow aplicable para esa acción y recurso"}, {"id": "permitir", "label": "Permite el acceso de forma adicional"}, {"id": "ignorar", "label": "No tiene efecto si hay un Allow"}], "correct_option": "anula", "feedback_by_option": {"anula": "Correcto: una Deny explícita tiene prioridad sobre Allow en la evaluación de IAM.", "permitir": "Deny no concede acceso; lo restringe.", "ignorar": "Una Deny explícita no se ignora por la presencia de Allow."}},
+              {"id": "d3", "prompt": "¿Qué identifica un ARN de S3?", "options": [{"id": "recurso", "label": "El bucket y la clave que ubican el objeto lógicamente"}, {"id": "usuario", "label": "La identidad que solicita el acceso"}, {"id": "region", "label": "Solo la región donde está el bucket"}], "correct_option": "recurso", "feedback_by_option": {"recurso": "Correcto: el ARN de S3 incluye el bucket y la clave del objeto.", "usuario": "La identidad es un campo separado en la solicitud.", "region": "El ARN incluye más que solo la región."}},
+              {"id": "d4", "prompt": "¿Qué significa el principio de mínimo privilegio?", "options": [{"id": "necesario", "label": "Conceder solo los permisos necesarios para la tarea"}, {"id": "admin", "label": "Dar permisos de administrador para evitar errores"}, {"id": "publico", "label": "Hacer público el recurso cuando hay un error de acceso"}], "correct_option": "necesario", "feedback_by_option": {"necesario": "Correcto: se limita el alcance a lo requerido por la tarea.", "admin": "Los permisos administrativos son excesivos y no están justificados.", "publico": "Hacer público un recurso no es una práctica segura."}},
+              {"id": "d5", "prompt": "¿Qué debe evitarse al diagnosticar un AccessDenied?", "options": [{"id": "comodin", "label": "Agregar permisos comodín (s3:*) sin revisión autorizada"}, {"id": "registrar", "label": "Registrar identidad, acción, recurso y hora"}, {"id": "escalar", "label": "Escalar al responsable autorizado con el contexto"}], "correct_option": "comodin", "feedback_by_option": {"comodin": "Correcto: ampliar permisos sin evidencia viola el mínimo privilegio.", "registrar": "Registrar el contexto es el paso correcto.", "escalar": "Escalar con datos es la acción adecuada."}}
+            ],
+            "review_topics": {"d1": "Contexto seguro para tickets", "d2": "Deny explícito en IAM", "d3": "ARN de recursos S3", "d4": "Mínimo privilegio", "d5": "Diagnóstico seguro de AccessDenied"}
+          }
+        },
+        {
+          "id": "aws-s3-diagnostico",
+          "title": "Diagnóstico de acceso S3",
+          "objective": "Distinguir existencia de objeto de autorización de acceso, interpretar prefijos y claves, y diagnosticar errores de lectura sin modificar buckets ni objetos.",
+          "concepts": ["Buckets", "Claves y prefijos", "Existencia vs autorización", "AccessDenied", "NoSuchKey", "Políticas de bucket", "Versiones"],
+          "explanation": [
+            "Un objeto existe en S3 si su clave coincide exactamente dentro de un bucket. La existencia no implica que una identidad tenga permiso para leerlo.",
+            "Una clave distingue mayúsculas y minúsculas; batch-042.csv y Batch-042.csv son claves diferentes. Un error tipográfico genera NoSuchKey, no AccessDenied.",
+            "Las políticas de bucket y las políticas IAM se evalúan juntas. Una puede permitir y la otra denegar; el resultado más restrictivo se aplica.",
+            "AccessDenied significa que la solicitud fue autenticada pero no autorizada en ese contexto. NoSuchKey significa que el objeto no existe en esa ruta."
+          ],
+          "worked_example": {
+            "title": "Distinguir existencia de autorización",
+            "steps": [
+              "Un usuario reporta que no puede leer s3://nimbus-demo/logs/2026/batch.csv.",
+              "Se verifica que el objeto existe en ese bucket y clave exacta (existencia confirmada).",
+              "La solicitud devolvió AccessDenied, por lo que el problema es de autorización, no de existencia.",
+              "Se documenta: objeto existe, acceso denegado, siguiente paso es revisar políticas IAM y de bucket."
+            ],
+            "result": "Se separa la existencia del objeto de la autorización de la identidad, evitando concluir que falta el archivo."
+          },
+          "guided_practice": {
+            "id": "aws-s3-diag-guided-exists",
+            "type": "choice",
+            "title": "Existencia versus autorización",
+            "instructions": "Los buckets y claves son ficticios. No intentes hacer público el bucket.",
+            "prompt": "Una aplicación obtiene AccessDenied al leer s3://nimbus-demo/informes/mensual.pdf. Se confirma que el objeto existe en esa ruta. ¿Qué conclusión es válida?",
+            "options": [
+              {"id": "auth", "label": "El objeto existe pero la identidad no está autorizada para leerlo"},
+              {"id": "missing", "label": "El objeto no existe y por eso falló la lectura"},
+              {"id": "public", "label": "El objeto debe hacerse público para poder leerlo"}
+            ],
+            "correct_option": "auth",
+            "feedback_by_option": {
+              "auth": "Correcto: AccessDenied con existencia confirmada apunta a un problema de autorización.",
+              "missing": "NoSuchKey indicaría ausencia; AccessDenied indica existencia sin autorización.",
+              "public": "Hacer público un bucket no es una acción de soporte segura ni autorizada."
+            }
+          },
+          "independent_practice": {
+            "id": "aws-s3-diag-independent-typo",
+            "type": "choice",
+            "title": "Detectar error de clave",
+            "instructions": "Las claves distinguen mayúsculas y minúsculas.",
+            "prompt": "Una solicitud para s3://nimbus-demo/datos/Reporte.csv devuelve NoSuchKey. El objeto confirmado existe como s3://nimbus-demo/datos/reporte.csv (minúsculas). ¿Qué sucedió?",
+            "options": [
+              {"id": "case", "label": "La clave no coincide exactamente por distinción de mayúsculas y minúsculas"},
+              {"id": "bucket", "label": "El bucket está en otra región"},
+              {"id": "public", "label": "El objeto no tiene permisos de lectura pública"}
+            ],
+            "correct_option": "case",
+            "feedback_by_option": {
+              "case": "Correcto: Reporte.csv y reporte.csv son claves distintas en S3.",
+              "bucket": "NoSuchKey se refiere a la clave dentro del bucket, no a la región del bucket.",
+              "public": "NoSuchKey indica que no se encontró la clave, no un problema de permisos."
+            }
+          },
+          "verification": "Se evalúa el diagnóstico sobre buckets, claves y políticas ficticios; no se consulta ni modifica S3 real.",
+          "common_errors": [
+            {"error": "Confundir AccessDenied con NoSuchKey.", "cause": "AccessDenied es autorización; NoSuchKey es existencia.", "recovery": "Lee el mensaje exacto antes de concluir la causa."},
+            {"error": "Asumir que un objeto existente es accesible.", "cause": "La existencia no implica autorización de la identidad solicitante.", "recovery": "Verifica ambas preguntas por separado: ¿existe? ¿está autorizado?"}
+          ],
+          "assessment": {
+            "id": "aws-s3-diag-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "s1", "prompt": "¿Qué significa AccessDenied en S3?", "options": [{"id": "auth", "label": "La solicitud fue autenticada pero no autorizada para ese recurso"}, {"id": "missing", "label": "El objeto no existe en el bucket"}, {"id": "region", "label": "El bucket está en otra región"}], "correct_option": "auth", "feedback_by_option": {"auth": "Correcto: AccessDenied indica falta de autorización, no ausencia del objeto.", "missing": "Eso sería NoSuchKey.", "region": "Una discrepancia de región no genera AccessDenied sobre una clave existente."}},
+              {"id": "s2", "prompt": "¿Qué puede causar NoSuchKey?", "options": [{"id": "clave", "label": "La clave no coincide exactamente, incluyendo mayúsculas y minúsculas"}, {"id": "permisos", "label": "La identidad no tiene permisos sobre el objeto"}, {"id": "public", "label": "El objeto no es público"}], "correct_option": "clave", "feedback_by_option": {"clave": "Correcto: NoSuchKey significa que no se encontró la clave exacta.", "permisos": "Faltan permisos genera AccessDenied, no NoSuchKey.", "public": "No ser público no impide encontrar la clave si se tiene permiso."}},
+              {"id": "s3", "prompt": "¿Qué hace una política de bucket en S3?", "options": [{"id": "controla", "label": "Controla quién puede actuar sobre el bucket y sus objetos"}, {"id": "almacena", "label": "Almacena los objetos del bucket"}, {"id": "elimina", "label": "Elimina objetos automáticamente después de un tiempo"}], "correct_option": "controla", "feedback_by_option": {"controla": "Correcto: la política de bucket define permisos de acceso a ese bucket.", "almacena": "El bucket almacena objetos; la política controla el acceso.", "elimina": "Las políticas no eliminan objetos; las reglas de ciclo de vida sí pueden hacerlo."}},
+              {"id": "s4", "prompt": "¿Qué significa que una clave S3 distinga mayúsculas de minúsculas?", "options": [{"id": "distintas", "label": "Reporte.csv y reporte.csv son claves diferentes"}, {"id": "iguales", "label": "El sistema las trata como la misma clave"}, {"id": "error", "label": "No se permite usar mayúsculas en claves"}], "correct_option": "distintas", "feedback_by_option": {"distintas": "Correcto: las claves son sensibles a mayúsculas; un cambio de caso crea otra clave.", "iguales": "S3 no normaliza el caso de las claves.", "error": "Las mayúsculas están permitidas; solo deben coincidir exactamente."}},
+              {"id": "s5", "prompt": "Si un objeto existe pero la lectura devuelve AccessDenied, ¿qué se concluye?", "options": [{"id": "autorizacion", "label": "El problema es de autorización, no de existencia del objeto"}, {"id": "existencia", "label": "El objeto no existe realmente"}, {"id": "region", "label": "El bucket está en otra región"}], "correct_option": "autorizacion", "feedback_by_option": {"autorizacion": "Correcto: con existencia confirmada, AccessDenied apunta a falta de permiso.", "existencia": "La ausencia generaría NoSuchKey, no AccessDenied.", "region": "Una región distinta no genera AccessDenied sobre una clave existente."}}
+            ],
+            "review_topics": {"s1": "AccessDenied en S3", "s2": "NoSuchKey y claves", "s3": "Políticas de bucket", "s4": "Sensibilidad de caso en claves", "s5": "Existencia vs autorización"}
+          }
+        },
+        {
+          "id": "aws-cloudwatch-diagnostico",
+          "title": "Diagnóstico con CloudWatch",
+          "objective": "Interpretar logs sintéticos, métricas y alarmas para identificar anomalías y correlacionar señales sin acceder a la consola AWS.",
+          "concepts": ["Logs", "Métricas", "Alarmas", "Umbrales", "Anomalías", "Ventana temporal", "Correlación"],
+          "explanation": [
+            "CloudWatch recopila logs, métricas y estados de alarma. Una alarma indica que una métrica cruzó un umbral en una ventana temporal; no identifica por sí sola la causa raíz.",
+            "Los logs contienen eventos con nivel (INFO, WARN, ERROR), marca de tiempo y mensaje. Filtrar por nivel y ventana temporal ayuda a localizar incidentes.",
+            "Una anomalía es un valor fuera del patrón esperado (por ejemplo, un pico de errores o una latencia alta). Identificar una anomalía es el primer paso, no la conclusión.",
+            "Correlacionar hora, servicio, región y dimensión entre logs, métricas y alarmas permite acotar la investigación antes de escalar."
+          ],
+          "worked_example": {
+            "title": "Correlacionar una alarma con logs",
+            "steps": [
+              "La alarma ALARM-73 se disparó a las 15:06 UTC por aumento de errores en el servicio pagos.",
+              "Filtrar logs del servicio pagos en la ventana 15:00-15:10 UTC con nivel ERROR.",
+              "Se observan 23 errores de timeout en esa ventana, concentrados en 5 minutos.",
+              "Documentar: alarma + ventana + conteo de errores como evidencia para correlación autorizada."
+            ],
+            "result": "Se vincula la alarma con los logs de ERROR en la misma ventana, sin concluir la causa raíz."
+          },
+          "guided_practice": {
+            "id": "aws-cw-diag-guided-alarm",
+            "type": "choice",
+            "title": "Interpretar una alarma",
+            "instructions": "Las alarmas y métricas son sintéticas. No asumas causa raíz sin correlación.",
+            "prompt": "La alarma ALARM-200 se disparó porque la métrica ErrorRate superó el umbral del 5% durante 5 minutos. ¿Qué se puede concluir?",
+            "options": [
+              {"id": "senial", "label": "Hay una señal de error por investigar en esa ventana y servicio"},
+              {"id": "causa", "label": "La causa raíz es un servidor específico que falló"},
+              {"id": "solucion", "label": "Reiniciar el servicio para detener la alarma"}
+            ],
+            "correct_option": "senial",
+            "feedback_by_option": {"senial": "Correcto: la alarma indica una condición que requiere investigación, no una causa confirmada.", "causa": "La alarma no identifica qué componente falló.", "solucion": "Reiniciar servicios no es una acción de soporte sin autorización ni diagnóstico."}
+          },
+          "independent_practice": {
+            "id": "aws-cw-diag-independent-anomaly",
+            "type": "choice",
+            "title": "Identificar una anomalía",
+            "instructions": "Compara los valores observados con el patrón esperado.",
+            "prompt": "La métrica LatenciaPromedio de un servicio es normalmente de 120 ms. En la ventana 14:00-14:05 UTC muestra valores de 850 ms, 920 ms y 780 ms. ¿Qué es esto?",
+            "options": [
+              {"id": "anomalia", "label": "Una anomalía de latencia que requiere investigación"},
+              {"id": "normal", "label": "Variación normal dentro del umbral esperado"},
+              {"id": "causa", "label": "La causa raíz es una consulta lenta en la base de datos"}
+            ],
+            "correct_option": "anomalia",
+            "feedback_by_option": {"anomalia": "Correcto: valores muy por encima del patrón esperado (120 ms) indican una anomalía.", "normal": "850-920 ms está muy por encima de 120 ms; no es variación normal.", "causa": "La anomalía se identifica, pero la causa raíz requiere más evidencia."}
+          },
+          "verification": "Se evalúa la interpretación de logs, métricas y alarmas sintéticas; no se consulta CloudWatch real.",
+          "common_errors": [
+            {"error": "Tratar una alarma como causa confirmada.", "cause": "La alarma señala una condición; la causa requiere correlación con logs y contexto.", "recovery": "Documenta la alarma como evidencia y pide correlación autorizada."},
+            {"error": "Asumir que un pico de latencia es una consulta lenta sin verificar.", "cause": "Varios componentes pueden causar latencia alta; se necesita evidencia.", "recovery": "Recopila métricas de todos los componentes involucrados antes de concluir."}
+          ],
+          "assessment": {
+            "id": "aws-cw-diag-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "c1", "prompt": "¿Qué aporta una alarma de CloudWatch a una investigación?", "options": [{"id": "senial", "label": "Una señal de que una métrica cruzó un umbral en una ventana temporal"}, {"id": "causa", "label": "La causa raíz automática del incidente"}, {"id": "solucion", "label": "La acción correctiva exacta a aplicar"}], "correct_option": "senial", "feedback_by_option": {"senial": "Correcto: la alarma identifica una condición para investigar, no una causa confirmada.", "causa": "La causa raíz requiere correlación de múltiples señales.", "solucion": "La acción correctiva depende del diagnóstico, no de la alarma sola."}},
+              {"id": "c2", "prompt": "¿Qué nivel de log suele indicar un error que requiere atención?", "options": [{"id": "error", "label": "ERROR"}, {"id": "info", "label": "INFO"}, {"id": "debug", "label": "DEBUG"}], "correct_option": "error", "feedback_by_option": {"error": "Correcto: ERROR indica un fallo que puede requerir investigación.", "info": "INFO registra eventos normales de operación.", "debug": "DEBUG es para diagnóstico detallado de desarrollo."}},
+              {"id": "c3", "prompt": "¿Por qué es importante la ventana temporal al correlacionar una alarma con logs?", "options": [{"id": "ventana", "label": "Permite filtrar eventos que ocurrieron en el mismo periodo que la alarma"}, {"id": "siempre", "label": "Todos los logs de cualquier momento son igualmente relevantes"}, {"id": "causa", "label": "La ventana temporal prueba la causa raíz por sí sola"}], "correct_option": "ventana", "feedback_by_option": {"ventana": "Correcto: acota los eventos relevantes para correlacionar con la alarma.", "siempre": "Solo los eventos en la ventana de la alarma son directamente relevantes.", "causa": "La ventana acota, pero no prueba causalidad."}},
+              {"id": "c4", "prompt": "¿Qué es una anomalía en una métrica de CloudWatch?", "options": [{"id": "valor", "label": "Un valor fuera del patrón esperado para ese servicio y periodo"}, {"id": "alarma", "label": "Una alarma que se disparó correctamente"}, {"id": "error", "label": "Un error de configuración en la alarma"}], "correct_option": "valor", "feedback_by_option": {"valor": "Correcto: una anomalía es un comportamiento atípico respecto del patrón normal.", "alarma": "Una alarma es una señal basada en un umbral; puede corresponder o no a una anomalía.", "error": "Una configuración incorrecta es un problema distinto de una anomalía."}},
+              {"id": "c5", "prompt": "¿Qué nivel de severidad tiene un log ERROR en comparación con INFO?", "options": [{"id": "mayor", "label": "Mayor: ERROR indica un fallo que requiere investigación"}, {"id": "igual", "label": "Igual: ambos son registros informativos"}, {"id": "menor", "label": "Menor: INFO es más importante que ERROR"}], "correct_option": "mayor", "feedback_by_option": {"mayor": "Correcto: ERROR señala un problema activo; INFO registra operación normal.", "igual": "Los niveles tienen semántica distinta de severidad.", "menor": "ERROR es más urgente que INFO."}}
+            ],
+            "review_topics": {"c1": "Alarmas como señal", "c2": "Niveles de log", "c3": "Ventana temporal y correlación", "c4": "Anomalías en métricas", "c5": "Severidad de logs"}
           }
         }
       ]
@@ -2122,6 +2396,231 @@
               "nd5": "Informe de conectividad"
             }
           }
+        },
+        {
+          "id": "networking-diagnostico-dns",
+          "title": "Diagnóstico de resolución DNS",
+          "objective": "Identificar problemas de DNS mediante la interpretación de escenarios simulados: nombre que no resuelve, dirección incorrecta y diferencia entre falla de resolución y falla de conectividad.",
+          "concepts": ["DNS", "Resolución de nombres", "Dirección IP", "Registro A", "Caché", "Servidor DNS", "Falla de resolución"],
+          "explanation": [
+            "DNS traduce nombres de host a direcciones IP. Si la resolución falla, ninguna conexión TCP o HTTP puede establecerse porque no existe un destino IP.",
+            "Un registro A asocia un nombre a una dirección IP. Si el registro es incorrecto, el cliente se conectará al equipo equivocado o no se conectará en absoluto.",
+            "Distinguir falla de DNS (no se obtuvo IP) de falla de conectividad (se obtuvo IP pero no hay respuesta) es el primer paso del diagnóstico.",
+            "Los escenarios son datos ficticios para razonamiento; no se ejecutan consultas DNS reales."
+          ],
+          "worked_example": {
+            "title": "Identificar falla de DNS",
+            "steps": [
+              "Un usuario reporta que no puede acceder a api.ejemplo.invalid.",
+              "La prueba de resolución no devuelve ninguna dirección IP para ese nombre.",
+              "Como no hay IP, no se puede establecer conexión TCP ni recibir respuesta HTTP.",
+              "El problema está en la capa de resolución de nombres, no en el servidor de aplicación."
+            ],
+            "result": "Se identifica que la causa está en DNS, antes de cualquier prueba de conectividad o HTTP."
+          },
+          "guided_practice": {
+            "id": "networking-dns-diag-guided",
+            "type": "choice",
+            "title": "Ubicar la capa de falla",
+            "instructions": "Los nombres y direcciones son ficticios. No se ejecutan pruebas de red.",
+            "prompt": "Un usuario intenta acceder a pagos.ejemplo.invalid y recibe un error de navegador. La resolución del nombre no devuelve dirección IP. ¿Qué capa se debe investigar primero?",
+            "options": [
+              {"id": "dns", "label": "Resolución DNS del nombre pagos.ejemplo.invalid"},
+              {"id": "puerto", "label": "Puerto 443 del servidor de destino"},
+              {"id": "codigo-http", "label": "Código de respuesta HTTP del servidor"}
+            ],
+            "correct_option": "dns",
+            "feedback_by_option": {
+              "dns": "Correcto: sin dirección IP no hay conexión TCP ni respuesta HTTP.",
+              "puerto": "No se puede probar un puerto sin una dirección IP válida.",
+              "codigo-http": "No existe respuesta HTTP si la resolución falló."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-dns-diag-independent",
+            "type": "choice",
+            "title": "Dirección incorrecta de DNS",
+            "instructions": "Compara el registro DNS con el destino esperado.",
+            "prompt": "El registro DNS de api.ejemplo.invalid apunta a 203.0.113.10, pero el servidor de aplicación está en 203.0.113.20. Los usuarios reportan que no pueden acceder. ¿Cuál es la causa más probable?",
+            "options": [
+              {"id": "registro-incorrecto", "label": "El registro DNS apunta a una dirección IP incorrecta"},
+              {"id": "servidor-caido", "label": "El servidor de aplicación está completamente caído"},
+              {"id": "firewall", "label": "Un firewall bloquea el puerto 443"}
+            ],
+            "correct_option": "registro-incorrecto",
+            "feedback_by_option": {
+              "registro-incorrecto": "Correcto: el cliente se conecta a 203.0.113.10 en lugar de 203.0.113.20, por lo que llega al destino equivocado.",
+              "servidor-caido": "Si el servidor estuviera caído, el registro DNS seguiría siendo correcto.",
+              "firewall": "Un firewall no explica que el registro DNS apunte a una dirección distinta."
+            }
+          },
+          "verification": "Se evalúa la interpretación de escenarios de DNS sintéticos; no se ejecutan consultas de red reales.",
+          "common_errors": [
+            {"error": "Confundir falla de DNS con falla de servidor.", "cause": "Ambas impiden el acceso, pero la evidencia (registro DNS vs respuesta TCP) las distingue.", "recovery": "Verifica primero si existe una dirección IP para el nombre."},
+            {"error": "Asumir que un error de navegador significa servidor caído.", "cause": "El navegador reporta error también cuando no hay resolución DNS.", "recovery": "Pide el mensaje exacto y verifica la resolución del nombre."}
+          ],
+          "assessment": {
+            "id": "networking-dns-diag-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "d1", "prompt": "¿Qué impide que se establezca una conexión TCP?", "options": [{"id": "no-ip", "label": "No hay dirección IP porque falló la resolución DNS"}, {"id": "http500", "label": "El servidor respondió con HTTP 500"}, {"id": "puerto-cerrado", "label": "El puerto está cerrado pero la IP se resolvió"}], "correct_option": "no-ip", "feedback_by_option": {"no-ip": "Correcto: sin IP no hay capa de transporte ni conexión TCP.", "http500": "HTTP 500 implica que la conexión TCP ya se estableció.", "puerto-cerrado": "Un puerto cerrado impide la conexión pero la IP ya se resolvió."}},
+              {"id": "d2", "prompt": "¿Qué indica que un registro DNS es incorrecto?", "options": [{"id": "direccion", "label": "La dirección IP devuelta no coincide con el servidor esperado"}, {"id": "nombres", "label": "El nombre de host tiene errores tipográficos"}, {"id": "timeout", "label": "La conexión excede el tiempo de espera"}], "correct_option": "direccion", "feedback_by_option": {"direccion": "Correcto: el registro apunta a una IP que no es la del servidor esperado.", "nombres": "Un error tipográfico causa falla de resolución, no un registro incorrecto.", "timeout": "Un timeout indica problema de conectividad, no necesariamente un registro incorrecto."}},
+              {"id": "d3", "prompt": "¿Qué ocurre cuando un nombre no resuelve a ninguna dirección IP?", "options": [{"id": "no-conexion", "label": "No puede establecerse ninguna conexión TCP ni HTTP"}, {"id": "http-error", "label": "El servidor responde con un error HTTP"}, {"id": "puerto-cerrado", "label": "El puerto del servidor está cerrado"}], "correct_option": "no-conexion", "feedback_by_option": {"no-conexion": "Correcto: sin IP no hay destino para la conexión.", "http-error": "Sin conexión no hay respuesta HTTP posible.", "puerto-cerrado": "Un puerto cerrado implica que sí se resolvió la IP."}},
+              {"id": "d4", "prompt": "¿Qué capa se investiga primero si un nombre no resuelve?", "options": [{"id": "dns", "label": "Resolución DNS del nombre consultado"}, {"id": "puerto", "label": "Puerto del servidor de destino"}, {"id": "http", "label": "Código de respuesta HTTP"}], "correct_option": "dns", "feedback_by_option": {"dns": "Correcto: la falla está en la resolución, antes de cualquier conexión.", "puerto": "No se puede probar un puerto sin dirección IP.", "http": "No existe respuesta HTTP si no se resolvió el nombre."}},
+              {"id": "d5", "prompt": "¿Cómo se distingue una falla de DNS de una falla de conectividad?", "options": [{"id": "evidencia", "label": "Si no hay IP es DNS; si hay IP pero no responde es conectividad"}, {"id": "tiempo", "label": "Las fallas de DNS siempre tardan más"}, {"id": "cliente", "label": "Depende del navegador que se usa"}], "correct_option": "evidencia", "feedback_by_option": {"evidencia": "Correcto: la presencia o ausencia de dirección IP distingue la capa del problema.", "tiempo": "El tiempo no es el criterio diagnóstico principal.", "cliente": "El navegador no determina la capa del problema."}}
+            ],
+            "review_topics": {"d1": "DNS y conexión TCP", "d2": "Registro DNS incorrecto", "d3": "Falla de resolución", "d4": "Orden de diagnóstico", "d5": "DNS vs conectividad"}
+          }
+        },
+        {
+          "id": "networking-diagnostico-conectividad",
+          "title": "Diagnóstico de conectividad",
+          "objective": "Distinguir escenarios de servidor inaccesible, puerto cerrado, timeout y conexión rechazada mediante la interpretación de evidencia simulada sin ejecutar pruebas de red reales.",
+          "concepts": ["Conectividad", "Dirección IP", "Puerto", "Timeout", "Conexión rechazada", "Servidor inaccesible", "Ruta"],
+          "explanation": [
+            "Servidor inaccesible: no hay respuesta de ninguna capa porque el equipo no está en la red, está apagado o un firewall intermedio descarta los paquetes.",
+            "Puerto cerrado: el servidor está alcanzable pero no escucha en el puerto solicitado; la respuesta es una conexión rechazada (TCP RST o ICMP).",
+            "Timeout: no hay respuesta dentro del tiempo esperado; puede indicar pérdida de paquetes, firewall silencioso o sobrecarga del servidor.",
+            "Conexión rechazada vs timeout: la primera indica que el servidor respondió que no escucha en ese puerto; la segunda indica que no hubo respuesta en absoluto."
+          ],
+          "worked_example": {
+            "title": "Distinguir puerto cerrado de timeout",
+            "steps": [
+              "Un usuario reporta que no puede conectar a api.ejemplo.invalid:443.",
+              "La prueba de puerto devuelve 'conexión rechazada' inmediatamente.",
+              "Esto indica que el servidor está alcanzable y respondió, pero no escucha en el puerto 443.",
+              "Si fuera un timeout, no habría respuesta dentro del tiempo de espera."
+            ],
+            "result": "Se identifica un puerto cerrado, no un problema de red o timeout."
+          },
+          "guided_practice": {
+            "id": "networking-conn-diag-guided",
+            "type": "choice",
+            "title": "Distinguir timeout de conexión rechazada",
+            "instructions": "Los escenarios son ficticios. No se ejecutan comandos de red.",
+            "prompt": "Una solicitud a api.ejemplo.invalid:8080 no obtiene respuesta después de 30 segundos. ¿Qué diagnóstico es más coherente?",
+            "options": [
+              {"id": "timeout", "label": "Timeout: no hubo respuesta dentro del tiempo de espera"},
+              {"id": "rechazada", "label": "Conexión rechazada: el servidor respondió que no escucha en ese puerto"},
+              {"id": "dns", "label": "Falla de DNS: no se resolvió el nombre"}
+            ],
+            "correct_option": "timeout",
+            "feedback_by_option": {
+              "timeout": "Correcto: ausencia de respuesta después del tiempo de espera indica timeout, no conexión rechazada.",
+              "rechazada": "Una conexión rechazada llega inmediatamente, no después de 30 segundos.",
+              "dns": "Una falla de DNS ocurre antes de intentar cualquier conexión."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-conn-diag-independent",
+            "type": "choice",
+            "title": "Servidor inaccesible vs puerto cerrado",
+            "instructions": "Interpreta la evidencia de conectividad sin ejecutar pruebas reales.",
+            "prompt": "Un reporte indica que no se puede conectar a db.ejemplo.invalid:5432. La prueba de conectividad al servidor (ping/ICMP) tampoco responde. ¿Cuál es la causa más probable?",
+            "options": [
+              {"id": "inaccesible", "label": "El servidor está inaccesible (apagado, fuera de red o bloqueado por firewall intermedio)"},
+              {"id": "puerto-cerrado", "label": "El puerto 5432 está cerrado pero el servidor está alcanzable"},
+              {"id": "timeout-aplicacion", "label": "La aplicación de base de datos está lenta"}
+            ],
+            "correct_option": "inaccesible",
+            "feedback_by_option": {
+              "inaccesible": "Correcto: si ni siquiera responde ICMP, el problema está antes del nivel de puerto.",
+              "puerto-cerrado": "Un puerto cerrado implica que el servidor sí respondió a la solicitud de conexión.",
+              "timeout-aplicacion": "Una aplicación lenta respondería eventualmente; aquí no hay respuesta en absoluto."
+            }
+          },
+          "verification": "Se evalúa la interpretación de escenarios de conectividad sintéticos; no se ejecutan pruebas de red reales.",
+          "common_errors": [
+            {"error": "Confundir servidor inaccesible con puerto cerrado.", "cause": "En ambos casos no hay servicio, pero la evidencia de capa de red las distingue.", "recovery": "Verifica si el servidor responde a pruebas de capa de red antes de analizar puertos."},
+            {"error": "Tratar un timeout como puerto cerrado.", "cause": "El timeout indica ausencia de respuesta; el puerto cerrado indica respuesta negativa.", "recovery": "Distinguir tiempo de espera agotado de respuesta inmediata de rechazo."}
+          ],
+          "assessment": {
+            "id": "networking-conn-diag-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "c1", "prompt": "¿Qué diferencia a un timeout de una conexión rechazada?", "options": [{"id": "tiempo", "label": "El timeout no recibe respuesta; la conexión rechazada recibe una respuesta negativa inmediata"}, {"id": "igual", "label": "Son lo mismo: ambos impiden la conexión"}, {"id": "puerto", "label": "Solo el timeout implica un puerto cerrado"}], "correct_option": "tiempo", "feedback_by_option": {"tiempo": "Correcto: el timeout es ausencia de respuesta; la conexión rechazada es una respuesta activa de que no hay servicio en ese puerto.", "igual": "Tienen evidencia distinta: una no responde, la otra responde que no escucha.", "puerto": "El puerto cerrado genera conexión rechazada, no timeout."}},
+              {"id": "c2", "prompt": "¿Qué indica que un servidor está inaccesible en lugar de tener un puerto cerrado?", "options": [{"id": "sin-respuesta", "label": "No hay respuesta de ninguna capa de red, ni siquiera ICMP"}, {"id": "respuesta-negativa", "label": "El servidor responde que no escucha en el puerto solicitado"}, {"id": "http404", "label": "El servidor responde HTTP 404"}], "correct_option": "sin-respuesta", "feedback_by_option": {"sin-respuesta": "Correcto: ausencia total de respuesta indica que el servidor no está alcanzable en la red.", "respuesta-negativa": "Una respuesta negativa indica que el servidor está alcanzable.", "http404": "HTTP 404 implica que se llegó al servidor HTTP."}},
+              {"id": "c3", "prompt": "¿Qué significa una conexión rechazada?", "options": [{"id": "puerto-cerrado", "label": "El servidor está alcanzable pero no escucha en ese puerto"}, {"id": "dns-falla", "label": "El nombre no se resolvió a una dirección IP"}, {"id": "timeout", "label": "El servidor no respondió en absoluto"}], "correct_option": "puerto-cerrado", "feedback_by_option": {"puerto-cerrado": "Correcto: el servidor respondió que no hay servicio en ese puerto.", "dns-falla": "Una falla de DNS impide cualquier conexión.", "timeout": "Un timeout es ausencia de respuesta, no un rechazo activo."}},
+              {"id": "c4", "prompt": "¿Cuál es el orden correcto de diagnóstico de conectividad?", "options": [{"id": "orden", "label": "DNS, luego conectividad IP, luego puerto, luego HTTP"}, {"id": "inverso", "label": "HTTP, luego puerto, luego IP, luego DNS"}, {"id": "aleatorio", "label": "El orden no importa; se prueba todo a la vez"}], "correct_option": "orden", "feedback_by_option": {"orden": "Correcto: cada capa depende de la anterior; DNS primero, HTTP al final.", "inverso": "HTTP requiere puerto abierto, que requiere IP resuelta.", "aleatorio": "El orden importa porque las capas se dependen."}},
+              {"id": "c5", "prompt": "¿Qué puede causar un timeout además de un servidor caído?", "options": [{"id": "varias", "label": "Pérdida de paquetes, firewall silencioso o sobrecarga del servidor"}, {"id": "solo-caida", "label": "Únicamente que el servidor esté completamente apagado"}, {"id": "dns", "label": "Siempre es un problema de resolución DNS"}], "correct_option": "varias", "feedback_by_option": {"varias": "Correcto: un timeout tiene múltiples causas posibles que requieren investigación adicional.", "solo-caida": "Un servidor apagado es una de varias causas.", "dns": "Una falla de DNS ocurre antes de intentar la conexión."}}
+            ],
+            "review_topics": {"c1": "Timeout versus conexión rechazada", "c2": "Servidor inaccesible", "c3": "Conexión rechazada", "c4": "Orden de diagnóstico", "c5": "Causas de timeout"}
+          }
+        },
+        {
+          "id": "networking-diagnostico-http",
+          "title": "Diagnóstico de respuestas HTTP",
+          "objective": "Interpretar códigos de respuesta HTTP y distinguir problemas de aplicación, servidor y cliente mediante evidencia simulada sin ejecutar solicitudes HTTP reales.",
+          "concepts": ["HTTP", "Códigos de respuesta", "2xx", "4xx", "5xx", "Servidor", "Cliente", "Dependencias"],
+          "explanation": [
+            "Los códigos 2xx indican que la solicitud fue exitosa. Los 4xx indican que el cliente envió una solicitud incorrecta o no autorizada. Los 5xx indican que el servidor o un componente del servidor falló al procesar la solicitud.",
+            "Una respuesta HTTP prueba que la solicitud alcanzó al servidor, pero no identifica por sí sola la causa raíz del problema.",
+            "HTTP 503 indica indisponibilidad temporal del servicio, a menudo por sobrecarga o mantenimiento. HTTP 500 indica un error interno del servidor.",
+            "El diagnóstico HTTP debe venir después de confirmar DNS y conectividad TCP; sin una IP y un puerto abierto, no hay respuesta HTTP."
+          ],
+          "worked_example": {
+            "title": "Interpretar HTTP 503",
+            "steps": [
+              "Una aplicación cliente recibe HTTP 503 al consultar api.ejemplo.invalid/estado.",
+              "La respuesta HTTP confirma que se alcanzó un servidor web y que este respondió.",
+              "503 indica que el servicio no está disponible temporalmente, no que el nombre no resolvió ni que el puerto está cerrado.",
+              "El siguiente paso es revisar la disponibilidad del servicio y sus dependencias, no corregir DNS."
+            ],
+            "result": "Se identifica que el servidor respondió con 503, orientando la investigación hacia la disponibilidad del servicio."
+          },
+          "guided_practice": {
+            "id": "networking-http-diag-guided",
+            "type": "choice",
+            "title": "Interpretar un código 5xx",
+            "instructions": "Los códigos y escenarios son ficticios. No se envían solicitudes HTTP reales.",
+            "prompt": "Un cliente recibe HTTP 500 al enviar una solicitud a un servicio. ¿Qué indica este código?",
+            "options": [
+              {"id": "error-servidor", "label": "El servidor encontró un error interno al procesar la solicitud"},
+              {"id": "error-cliente", "label": "El cliente envió datos incorrectos o no autorizados"},
+              {"id": "dns", "label": "El nombre de host no se resolvió"}
+            ],
+            "correct_option": "error-servidor",
+            "feedback_by_option": {
+              "error-servidor": "Correcto: 5xx indica un error del lado del servidor o de un componente servidor.",
+              "error-cliente": "Los errores del cliente suelen expresarse con códigos 4xx.",
+              "dns": "Si fallara DNS, no llegaría a recibirse una respuesta HTTP."
+            }
+          },
+          "independent_practice": {
+            "id": "networking-http-diag-independent",
+            "type": "choice",
+            "title": "Distinguir 4xx de 5xx",
+            "instructions": "Usa solo el código de respuesta y el contexto del escenario.",
+            "prompt": "Una aplicación cliente recibe HTTP 403 al acceder a un recurso protegido. ¿Qué describe este código?",
+            "options": [
+              {"id": "prohibido", "label": "El cliente no está autorizado para acceder a ese recurso"},
+              {"id": "no-existe", "label": "El recurso no existe en el servidor"},
+              {"id": "error-servidor", "label": "El servidor falló internamente al procesar la solicitud"}
+            ],
+            "correct_option": "prohibido",
+            "feedback_by_option": {
+              "prohibido": "Correcto: 403 indica que el servidor entendió la solicitud pero se niega a autorizarla.",
+              "no-existe": "El recurso inexistente suele expresarse con HTTP 404.",
+              "error-servidor": "Un error del servidor interno sería un código 5xx."
+            }
+          },
+          "verification": "Se evalúa la interpretación de códigos HTTP sintéticos; no se envían solicitudes HTTP reales.",
+          "common_errors": [
+            {"error": "Tratar cualquier error HTTP como problema del servidor.", "cause": "Los 4xx son errores del cliente; los 5xx son del servidor.", "recovery": "Lee el código exacto antes de asignar responsabilidad."},
+            {"error": "Asumir que HTTP 200 significa que todo funciona correctamente.", "cause": "200 confirma que la solicitud se procesó, pero no valida la lógica de negocio ni los datos devueltos.", "recovery": "Verifica el contenido de la respuesta, no solo el código de estado."}
+          ],
+          "assessment": {
+            "id": "networking-http-diag-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "h1", "prompt": "¿Qué indica un código HTTP 404?", "options": [{"id": "no-existe", "label": "El recurso solicitado no existe en el servidor"}, {"id": "no-autorizado", "label": "El cliente no está autorizado"}, {"id": "error-interno", "label": "El servidor falló internamente"}], "correct_option": "no-existe", "feedback_by_option": {"no-existe": "Correcto: 404 indica que el servidor no encontró el recurso solicitado.", "no-autorizado": "Falta de autorización es HTTP 403.", "error-interno": "Error interno del servidor es HTTP 500."}},
+              {"id": "h2", "prompt": "¿Por qué el diagnóstico HTTP debe venir después de DNS y conectividad?", "options": [{"id": "orden", "label": "Sin dirección IP y puerto abierto, no puede establecerse una conexión HTTP"}, {"id": "prioridad", "label": "HTTP es menos importante que DNS"}, {"id": "costo", "label": "Las solicitudes HTTP tienen costo y las de DNS no"}], "correct_option": "orden", "feedback_by_option": {"orden": "Correcto: sin una IP resuelta y un puerto TCP abierto, no existe una conexión sobre la cual recibir una respuesta HTTP.", "prioridad": "No es cuestión de prioridad, sino de dependencia técnica.", "costo": "El orden no se determina por costo sino por dependencia de capas."}},
+              {"id": "h3", "prompt": "¿Qué indica un código HTTP 503?", "options": [{"id": "no-disponible", "label": "El servicio no está disponible temporalmente"}, {"id": "no-existe", "label": "El recurso solicitado no existe"}, {"id": "no-autorizado", "label": "El cliente no tiene permisos"}], "correct_option": "no-disponible", "feedback_by_option": {"no-disponible": "Correcto: 503 indica indisponibilidad temporal del servicio, a menudo por sobrecarga o mantenimiento.", "no-existe": "Recurso inexistente es HTTP 404.", "no-autorizado": "Falta de permisos es HTTP 403."}},
+              {"id": "h4", "prompt": "¿Qué prueba la recepción de una respuesta HTTP?", "options": [{"id": "alcanzado", "label": "Que la solicitud alcanzó un servidor HTTP y este respondió"}, {"id": "causa", "label": "La causa raíz exacta del problema"}, {"id": "datos", "label": "Que los datos devueltos son correctos"}], "correct_option": "alcanzado", "feedback_by_option": {"alcanzado": "Correcto: una respuesta HTTP confirma que se llegó al servidor, pero no identifica la causa.", "causa": "La causa raíz requiere más evidencia que el código de estado.", "datos": "Una respuesta 200 no garantiza que los datos sean correctos."}},
+              {"id": "h5", "prompt": "¿Qué familia de códigos indica éxito en HTTP?", "options": [{"id": "2xx", "label": "2xx: la solicitud fue procesada correctamente"}, {"id": "4xx", "label": "4xx: error del cliente"}, {"id": "5xx", "label": "5xx: error del servidor"}], "correct_option": "2xx", "feedback_by_option": {"2xx": "Correcto: los códigos 2xx indican éxito de la solicitud.", "4xx": "Los 4xx indican errores atribuibles a la solicitud del cliente.", "5xx": "Los 5xx indican errores del servidor o de un componente servidor."}}
+            ],
+            "review_topics": {"h1": "Códigos HTTP 4xx", "h2": "Orden de diagnóstico de red", "h3": "HTTP 503", "h4": "Alcance de una respuesta HTTP", "h5": "Códigos 2xx de éxito"}
+          }
         }
       ]
     },
@@ -3287,6 +3786,126 @@
               "pce4": "Validacion de importes",
               "pce5": "Automatizacion segura"
             }
+          }
+        },
+        {
+          "id": "python-coding-basics",
+          "title": "Escribir código Python: variables, bucles y condicionales",
+          "objective": "Escribir y ejecutar código Python propio en un entorno restringido: usar variables, condicionales y bucles para procesar la variable datos.",
+          "concepts": ["Variables", "Condicionales if/elif/else", "Bucles for", "Operadores de comparación", "Acumuladores"],
+          "explanation": [
+            "En este ejercicio escribís código Python real. La variable datos contiene una lista de operaciones (cada una es un diccionario con id_operacion, cliente, importe y estado).",
+            "El código se ejecuta en un entorno restringido: no podés importar módulos, acceder a archivos ni usar funciones peligrosas. Podés usar variables, condicionales, bucles y funciones básicas como len, sum, min y max.",
+            "El resultado se verifica comprobando el valor de una variable específica que definís en tu código. La variable debe llamarse exactamente como se indica.",
+            "Usá print() para ver la salida de tu código durante la práctica, pero la aprobación se basa en el valor de la variable indicada, no en lo impreso."
+          ],
+          "worked_example": {
+            "title": "Contar operaciones ERROR",
+            "steps": [
+              "La lista datos contiene operaciones con estado OK, ERROR o PENDIENTE.",
+              "Para contar las ERROR, se inicializa un contador en 0 y se recorre datos con un bucle for.",
+              "Si el estado es ERROR, se incrementa el contador.",
+              "Al finalizar, la variable contiene el conteo correcto."
+            ],
+            "query": "errores = 0\nfor op in datos:\n    if op['estado'] == 'ERROR':\n        errores += 1",
+            "result": "La variable errores contiene la cantidad de operaciones con estado ERROR."
+          },
+          "guided_practice": {
+            "id": "python-code-guided-errors",
+            "type": "python_code",
+            "title": "Contar operaciones ERROR",
+            "instructions": "Escribí código Python que recorra la variable datos y cuente cuántas operaciones tienen estado ERROR. El resultado debe quedar en una variable llamada errores.",
+            "prompt": "La variable datos es una lista de diccionarios con claves id_operacion, cliente, importe y estado. Definí la variable errores con el conteo de operaciones ERROR.",
+            "expected_variable": "errores",
+            "expected_value": 2,
+            "example_code": "errores = 0\nfor op in datos:\n    if op['estado'] == 'ERROR':\n        errores += 1"
+          },
+          "independent_practice": {
+            "id": "python-code-independent-sum",
+            "type": "python_code",
+            "title": "Sumar importes PENDIENTE",
+            "instructions": "Escribí código Python que sume los importes de las operaciones con estado PENDIENTE. El resultado debe quedar en una variable llamada total_pendiente.",
+            "prompt": "Recorré datos, filtrá por estado PENDIENTE y sumá el campo importe. Guardalo en la variable total_pendiente.",
+            "expected_variable": "total_pendiente",
+            "expected_value": 270.0,
+            "example_code": "total_pendiente = 0\nfor op in datos:\n    if op['estado'] == 'PENDIENTE':\n        total_pendiente += op['importe']"
+          },
+          "verification": "El código se valida con AST (sin importaciones ni funciones peligrosas) y se ejecuta en un entorno restringido con límite de pasos. Se verifica el valor de la variable indicada.",
+          "common_errors": [
+            {"error": "Usar import os o cualquier otra importación.", "cause": "El entorno restringido no permite importaciones por seguridad.", "recovery": "Usá solo las funciones disponibles: len, sum, min, max, range, print, etc."},
+            {"error": "Crear un bucle infinito.", "cause": "Un while True sin condición de salida nunca termina y supera el límite de pasos.", "recovery": "Usá bucles for sobre datos cuando sea posible; verificá que todo bucle while tenga una condición de salida."},
+            {"error": "Olvidar guardar el resultado en la variable indicada.", "cause": "La verificación busca una variable con nombre exacto (errores o total_pendiente).", "recovery": "Revisá el enunciado y asegurate de que la variable tenga el nombre correcto."}
+          ],
+          "assessment": {
+            "id": "python-coding-basics-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "cb1", "prompt": "¿Qué ocurre si intentás usar import os en el entorno restringido?", "options": [{"id": "bloqueado", "label": "El código es rechazado antes de ejecutarse"}, {"id": "funciona", "label": "Se importa el módulo y funciona normalmente"}, {"id": "parcial", "label": "Se importa pero con acceso limitado a archivos"}], "correct_option": "bloqueado", "feedback_by_option": {"bloqueado": "Correcto: la validación AST rechaza importaciones antes de la ejecución.", "funciona": "Las importaciones están prohibidas en el entorno restringido.", "parcial": "No hay importaciones parciales; están bloqueadas por completo."}},
+              {"id": "cb2", "prompt": "¿Para qué sirve el límite de pasos de ejecución?", "options": [{"id": "bucles", "label": "Para detener bucles infinitos y código que no termina"}, {"id": "velocidad", "label": "Para hacer que el código se ejecute más rápido"}, {"id": "memoria", "label": "Para limitar el uso de memoria del servidor"}], "correct_option": "bucles", "feedback_by_option": {"bucles": "Correcto: el contador detiene la ejecución si se exceden los pasos, evitando bucles infinitos.", "velocidad": "El límite es de seguridad, no de optimización.", "memoria": "El límite controla pasos de ejecución, no memoria directamente."}},
+              {"id": "cb3", "prompt": "¿Qué variable contiene los datos sintéticos en el entorno restringido?", "options": [{"id": "datos", "label": "datos: lista de diccionarios con id_operacion, importe y estado"}, {"id": "archivos", "label": "archivos: lista de rutas del servidor"}, {"id": "sistema", "label": "sistema: configuración del entorno"}], "correct_option": "datos", "feedback_by_option": {"datos": "Correcto: la variable datos contiene las operaciones sintéticas como diccionarios.", "archivos": "No hay acceso a rutas del servidor en el entorno restringido.", "sistema": "No existe una variable de configuración del sistema."}},
+              {"id": "cb4", "prompt": "¿Qué pasa si el código no define la variable esperada?", "options": [{"id": "falla", "label": "La verificación falla porque la variable no existe o tiene otro valor"}, {"id": "pasa", "label": "Se aprueba igual si el código no tuvo errores"}, {"id": "imprimir", "label": "Basta con imprimir el resultado correcto"}], "correct_option": "falla", "feedback_by_option": {"falla": "Correcto: la verificación comprueba el valor exacto de la variable indicada.", "pasa": "Sin la variable correcta, la verificación no aprueba.", "imprimir": "La salida impresa no sustituye el valor de la variable verificada."}},
+              {"id": "cb5", "prompt": "¿Qué función está permitida para mostrar salida durante la práctica?", "options": [{"id": "print", "label": "print(): muestra texto en la salida capturada"}, {"id": "open", "label": "open(): escribe en archivos del servidor"}, {"id": "input", "label": "input(): lee entrada del teclado"}], "correct_option": "print", "feedback_by_option": {"print": "Correcto: print está permitido en el entorno restringido.", "open": "open está bloqueado por seguridad.", "input": "input está bloqueado; no hay entrada interactiva."}}
+            ],
+            "review_topics": {"cb1": "Seguridad del entorno restringido", "cb2": "Límites de ejecución", "cb3": "Variable datos", "cb4": "Verificación por variable", "cb5": "Funciones permitidas"}
+          }
+        },
+        {
+          "id": "python-coding-data",
+          "title": "Procesar datos con funciones y acumuladores",
+          "objective": "Escribir funciones Python y usar acumuladores para procesar listas de datos, agrupar por clave y calcular estadísticas básicas en un entorno restringido.",
+          "concepts": ["Funciones def", "Parámetros y retorno", "Diccionarios acumuladores", "Agrupación", "sum con generadores"],
+          "explanation": [
+            "Podés definir funciones propias con def, pasarles parámetros y usar return para devolver valores. Las funciones ayudan a reutilizar lógica de filtrado y cálculo.",
+            "Un diccionario acumulador permite agrupar datos por una clave (por ejemplo, contar operaciones por cliente o sumar importes por estado).",
+            "La variable datos sigue disponible dentro de las funciones si se pasa como parámetro o se referencia desde el entorno del ejercicio.",
+            "El entorno restringido permite def, return, for, if, listas y diccionarios, pero no importaciones ni acceso a archivos del servidor."
+          ],
+          "worked_example": {
+            "title": "Crear una función que filtra por estado",
+            "steps": [
+              "Definir una función filtrar_por_estado(lista, estado) que devuelve solo las operaciones con ese estado.",
+              "Usarla para obtener las operaciones ERROR y contarlas con len().",
+              "El resultado se guarda en la variable cantidad_errores."
+            ],
+            "query": "def filtrar_por_estado(lista, estado):\n    resultado = []\n    for op in lista:\n        if op['estado'] == estado:\n            resultado.append(op)\n    return resultado\n\nerrores_lista = filtrar_por_estado(datos, 'ERROR')\ncantidad_errores = len(errores_lista)",
+            "result": "La variable cantidad_errores contiene la cantidad de operaciones ERROR (2)."
+          },
+          "guided_practice": {
+            "id": "python-code-guided-function",
+            "type": "python_code",
+            "title": "Usar una función para contar",
+            "instructions": "Definí una función contar_por_estado(lista, estado) que devuelva la cantidad de operaciones con el estado dado. Luego guardá en cantidad_ok el resultado de contar las operaciones OK.",
+            "prompt": "La función debe recorrer la lista y contar coincidencias. Guardá el resultado de contar OK en la variable cantidad_ok.",
+            "expected_variable": "cantidad_ok",
+            "expected_value": 2,
+            "example_code": "def contar_por_estado(lista, estado):\n    c = 0\n    for op in lista:\n        if op['estado'] == estado:\n            c += 1\n    return c\n\ncantidad_ok = contar_por_estado(datos, 'OK')"
+          },
+          "independent_practice": {
+            "id": "python-code-independent-group",
+            "type": "python_code",
+            "title": "Agrupar importes por estado",
+            "instructions": "Creá un diccionario llamado totales_por_estado donde cada clave es un estado (OK, ERROR, PENDIENTE) y cada valor es la suma de importes de ese estado.",
+            "prompt": "Recorré datos y acumulá los importes por estado en el diccionario totales_por_estado. Usá .get() o verificá si la clave existe antes de sumar.",
+            "expected_variable": "totales_por_estado",
+            "expected_value": {"OK": 130.0, "ERROR": 620.5, "PENDIENTE": 270.0},
+            "example_code": "totales_por_estado = {}\nfor op in datos:\n    estado = op['estado']\n    totales_por_estado[estado] = totales_por_estado.get(estado, 0) + op['importe']"
+          },
+          "verification": "El código se valida con AST y se ejecuta en entorno restringido. Se verifica el valor exacto de la variable indicada (número o diccionario).",
+          "common_errors": [
+            {"error": "Olvidar el return en la función.", "cause": "Sin return, la función devuelve None y el conteo falla.", "recovery": "Verificá que toda función tenga una sentencia return con el valor esperado."},
+            {"error": "Usar una variable antes de definirla en el diccionario acumulador.", "cause": "Acceder a totales_por_estado['OK'] sin crear la clave primero genera KeyError.", "recovery": "Inicializá el diccionario o usá .get(clave, 0) para manejar claves ausentes."}
+          ],
+          "assessment": {
+            "id": "python-coding-data-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "cd1", "prompt": "¿Qué hace la palabra clave return en una función?", "options": [{"id": "devolver", "label": "Devuelve un valor al código que llamó a la función"}, {"id": "imprimir", "label": "Imprime el valor en la consola"}, {"id": "terminar", "label": "Termina la ejecución de todo el programa"}], "correct_option": "devolver", "feedback_by_option": {"devolver": "Correcto: return entrega el valor calculado a quien llamó la función.", "imprimir": "Imprimir lo hace print(), no return.", "terminar": "return solo sale de la función actual, no del programa completo."}},
+              {"id": "cd2", "prompt": "¿Para qué sirve un diccionario acumulador al procesar datos?", "options": [{"id": "agrupar", "label": "Para agrupar y sumar valores por una clave como el estado"}, {"id": "ordenar", "label": "Para ordenar una lista alfabéticamente"}, {"id": "copiar", "label": "Para hacer una copia de seguridad de los datos"}], "correct_option": "agrupar", "feedback_by_option": {"agrupar": "Correcto: permite totalizar valores agrupados por una clave.", "ordenar": "Ordenar lo hace sorted() sobre una lista.", "copiar": "Un diccionario acumulador agrega valores, no solo copia."}},
+              {"id": "cd3", "prompt": "¿Qué ocurre si se accede a una clave inexistente en un diccionario con []?", "options": [{"id": "keyerror", "label": "Se produce un KeyError"}, {"id": "none", "label": "Devuelve None automáticamente"}, {"id": "cero", "label": "Devuelve 0 automáticamente"}], "correct_option": "keyerror", "feedback_by_option": {"keyerror": "Correcto: acceder con [] a una clave ausente lanza KeyError.", "none": "Usar .get() devuelve None; [] lanza excepción.", "cero": "Usar .get(clave, 0) devuelve 0; [] lanza excepción."}},
+              {"id": "cd4", "prompt": "¿Para qué se usa .get() con un valor por defecto en un acumulador?", "options": [{"id": "seguro", "label": "Para evitar KeyError cuando la clave aún no existe"}, {"id": "rapido", "label": "Para hacer el código más rápido"}, {"id": "orden", "label": "Para ordenar las claves del diccionario"}], "correct_option": "seguro", "feedback_by_option": {"seguro": "Correcto: .get(clave, 0) devuelve 0 si la clave no existe, evitando el error.", "rapido": "El acceso con [] es igual de rápido; la diferencia es la seguridad.", "orden": ".get() no ordena; solo accede con valor por defecto."}},
+              {"id": "cd5", "prompt": "¿Cómo se pasa la lista datos a una función propia?", "options": [{"id": "parametro", "label": "Como parámetro: def mi_funcion(lista): ..."}, {"id": "global", "label": "Declarando global datos dentro de la función"}, {"id": "import", "label": "Importando datos desde otro módulo"}], "correct_option": "parametro", "feedback_by_option": {"parametro": "Correcto: se pasa como argumento al llamar la función.", "global": "global no está permitido en el entorno restringido.", "import": "Las importaciones están bloqueadas por seguridad."}}
+            ],
+            "review_topics": {"cd1": "Funciones y return", "cd2": "Diccionarios acumuladores", "cd3": "KeyError en diccionarios", "cd4": "Método .get()", "cd5": "Parámetros de funciones"}
           }
         }
       ]
@@ -4609,6 +5228,81 @@
               "sd4": "Causa desconocida",
               "sd5": "Confirmacion"
             }
+          }
+        },
+        {
+          "id": "support-open-incident",
+          "title": "Incidente abierto: investigación sin respuesta guiada",
+          "objective": "Investigar un incidente con información incompleta: interpretar evidencias de varios servicios, descartar hipótesis débiles, proponer la causa más probable y documentar el siguiente paso verificable.",
+          "concepts": ["Hechos vs hipótesis", "Correlación temporal", "Impacto y severidad", "Evidencias faltantes", "Descarte de hipótesis", "Escalamiento"],
+          "explanation": [
+            "Este módulo presenta un incidente abierto: el enunciado no revela la causa ni el siguiente paso. El alumno debe interpretar la evidencia disponible, descartar explicaciones débiles y formular un informe con causa probable e hipótesis marcadas como tales.",
+            "La evidencia sintética combina señales de operaciones (CSV), un error de conectividad (timeout) y una consulta de DNS sin respuesta. Ninguna señal aislada confirma una causa raíz.",
+            "El informe debe distinguir hechos observables (conteos, marcas de tiempo, mensajes exactos) de hipótesis (posibles causas sin confirmar) y de información faltante (datos que no están en el escenario).",
+            "Una buena investigación descarta hipótesis que contradicen la evidencia (por ejemplo, culpar a DNS si sí hubo respuesta HTTP) y propone una verificación autorizada como siguiente paso."
+          ],
+          "worked_example": {
+            "title": "Descartar una hipótesis con evidencia contraria",
+            "steps": [
+              "Se recibe HTTP 200 de un servicio pero los datos devueltos están vacíos.",
+              "Hipótesis inicial: DNS falla. Evidencia contraria: hubo respuesta HTTP, por lo que DNS funcionó.",
+              "Hipótesis revisada: el servicio respondió pero sin datos; investigar la lógica de negocio o la fuente de datos.",
+              "Se documenta el descarte y la nueva hipótesis como no confirmada."
+            ],
+            "result": "Una respuesta HTTP descarta la falla de DNS y redirige la investigación a la capa de aplicación."
+          },
+          "guided_practice": {
+            "id": "support-open-guided-discard",
+            "type": "choice",
+            "title": "Descartar hipótesis con evidencia",
+            "instructions": "Las señales son sintéticas. Usa solo la evidencia descrita para descartar o sostener hipótesis.",
+            "prompt": "Un cliente recibe HTTP 200 de api.ejemplo.invalid pero el campo total devuelve vacío. La resolución DNS funcionó y el puerto respondió. ¿Qué hipótesis puede descartarse?",
+            "options": [
+              {"id": "dns", "label": "Falla de DNS: no se puede resolver el nombre"},
+              {"id": "app", "label": "Falla de aplicación: el servicio devolvió datos vacíos"},
+              {"id": "datos", "label": "Falla en la capa de datos consultada por el servicio"}
+            ],
+            "correct_option": "dns",
+            "feedback_by_option": {
+              "dns": "Correcto: hubo resolución DNS exitosa y respuesta HTTP 200, por lo que DNS no es la causa.",
+              "app": "No puede descartarse: el servicio respondió pero con datos vacíos, lo que sugiere un problema de aplicación.",
+              "datos": "No puede descartarse: una consulta vacía podría deberse a la capa de datos."
+            }
+          },
+          "independent_practice": {
+            "id": "support-open-independent-report",
+            "type": "incident_report",
+            "title": "Investigar el incidente completo",
+            "instructions": "Completa el informe con las señales del escenario. No afirmes una causa raíz confirmada; distinguí hechos de hipótesis.",
+            "prompt": "Escenario: entre 10:00 y 10:15 UTC se registraron 2 operaciones ERROR (OP-4002 y OP-4004) y 1 PENDIENTE (OP-4003). Un cliente recibió timeout al conectar a pagos.ejemplo.invalid:443, mientras que otro cliente resolvió api.ejemplo.invalid pero recibió HTTP 503. Los logs de la aplicación muestran 5 errores de timeout en esa ventana. No hay evidencia posterior de recuperación. Documenta impacto, evidencia, hipótesis descartada y siguiente paso.",
+            "fields": [
+              {"id": "impact", "label": "Impacto observado", "options": [{"id": "localizado", "label": "Impacto localizado: 2 ERROR, 1 PENDIENTE y timeouts en una ventana acotada"}, {"id": "global", "label": "Caída global de todos los servicios"}, {"id": "ninguno", "label": "Sin impacto: son solo registros normales"}]},
+              {"id": "evidence", "label": "Evidencia principal", "options": [{"id": "correlacion", "label": "Correlación temporal: ERROR, timeout y HTTP 503 en la misma ventana"}, {"id": "single", "label": "Solo una operación ERROR aislada"}, {"id": "dns-fail", "label": "Falla de DNS confirmada en todos los clientes"}]},
+              {"id": "discarded", "label": "Hipótesis descartada", "options": [{"id": "dns-global", "label": "Falla global de DNS (api.ejemplo.invalid sí resolvió y recibió HTTP 503)"}, {"id": "app-down", "label": "Caída total de la aplicación (hubo respuestas HTTP)"}, {"id": "ninguna", "label": "Ninguna hipótesis puede descartarse"}]},
+              {"id": "probable_cause", "label": "Causa más probable (no confirmada)", "options": [{"id": "deps", "label": "Falla o indisponibilidad de una dependencia compartida (timeout y 503 en la misma ventana)"}, {"id": "cliente", "label": "Problema en el equipo de cada cliente"}, {"id": "disco", "label": "Disco lleno en un único servidor"}]},
+              {"id": "next_step", "label": "Siguiente paso verificable", "options": [{"id": "correlate", "label": "Solicitar correlación autorizada de logs, métricas y estado de dependencias en la ventana"}, {"id": "restart", "label": "Reiniciar todos los servicios inmediatamente"}, {"id": "close", "label": "Cerrar el incidente como resuelto sin verificar"}]},
+              {"id": "summary", "label": "Resumen técnico", "type": "textarea", "max_length": 500}
+            ],
+            "accepted_answer": {"impact": "localizado", "evidence": "correlacion", "discarded": "dns-global", "probable_cause": "deps", "next_step": "correlate"},
+            "required_terms": ["OP-4002", "api.ejemplo.invalid"],
+            "incorrect_feedback": "Revisa el informe: cita OP-4002 y api.ejemplo.invalid, distingue impacto localizado de caída global, y marca la causa como probable no confirmada."
+          },
+          "verification": "El informe se corrige en el servidor contra los campos, la evidencia citada y el descarte de hipótesis. No consulta servicios reales.",
+          "common_errors": [
+            {"error": "Afirmar una causa raíz sin evidencia suficiente.", "cause": "La correlación temporal sugiere una hipótesis, pero no la confirma.", "recovery": "Etiqueta la causa como probable y solicita correlación autorizada."},
+            {"error": "No descartar la hipótesis de DNS cuando hubo respuesta HTTP.", "cause": "Una respuesta HTTP prueba que DNS funcionó para ese cliente.", "recovery": "Usa la evidencia contraria para descartar explícitamente."}
+          ],
+          "assessment": {
+            "id": "support-open-assessment",
+            "type": "incident_resolution",
+            "questions": [
+              {"id": "so1", "prompt": "¿Qué permite descartar una hipótesis en un incidente abierto?", "options": [{"id": "evidencia", "label": "Evidencia que contradice la hipótesis (por ejemplo, HTTP 200 descarta falla de DNS)"}, {"id": "opinion", "label": "La opinión del primer técnico que reportó"}, {"id": "tiempo", "label": "Que la hipótesis se mencione muchas veces"}], "correct_option": "evidencia", "feedback_by_option": {"evidencia": "Correcto: la evidencia contraria es lo que permite descartar con fundamento.", "opinion": "Una opinión no descarta evidencia.", "tiempo": "Repetir una hipótesis no la valida ni la descarta."}},
+              {"id": "so2", "prompt": "¿Por qué la causa se etiqueta como probable y no confirmada?", "options": [{"id": "correlacion", "label": "Porque la correlación temporal sugiere pero no prueba causalidad sin más evidencia"}, {"id": "rapidez", "label": "Porque el informe se entrega rápido"}, {"id": "formato", "label": "Porque el sistema exige esa etiqueta"}], "correct_option": "correlacion", "feedback_by_option": {"correlacion": "Correcto: proximidad temporal no equivale a prueba causal.", "rapidez": "La etiqueta refleja el nivel de evidencia, no la velocidad.", "formato": "Es una práctica de investigación, no solo un formato."}},
+              {"id": "so3", "prompt": "¿Qué información falta en un incidente abierto típico?", "options": [{"id": "faltante", "label": "Datos de correlación externa y confirmación de recuperación"}, {"id": "nada", "label": "Nada: el enunciado siempre contiene todo"}, {"id": "personal", "label": "Datos personales de los usuarios afectados"}], "correct_option": "faltante", "feedback_by_option": {"faltante": "Correcto: un incidente abierto requiere pedir evidencia adicional autorizada.", "nada": "Los incidentes abiertos, por definición, tienen información incompleta.", "personal": "Los datos personales no son la evidencia técnica faltante."}},
+              {"id": "so4", "prompt": "¿Cuál es el siguiente paso verificable correcto tras un incidente abierto?", "options": [{"id": "correlacionar", "label": "Solicitar correlación autorizada de logs, métricas y dependencias"}, {"id": "reiniciar", "label": "Reiniciar todos los servicios sin diagnóstico"}, {"id": "cerrar", "label": "Cerrar el incidente como resuelto sin verificar"}], "correct_option": "correlacionar", "feedback_by_option": {"correlacionar": "Correcto: la correlación autorizada permite confirmar o descartar hipótesis.", "reiniciar": "Reiniciar sin diagnóstico puede ocultar la causa y no está autorizado.", "cerrar": "Cerrar sin verificación no resuelve el incidente."}},
+              {"id": "so5", "prompt": "¿Cómo se determina el impacto desde la evidencia disponible?", "options": [{"id": "limitado", "label": "Se limita el impacto a lo observado (conteos y ventana), sin extrapolar a todos los usuarios"}, {"id": "global", "label": "Se asume caída global si hay cualquier error"}, {"id": "ninguno", "label": "Se asume sin impacto si no hay confirmación externa"}], "correct_option": "limitado", "feedback_by_option": {"limitado": "Correcto: el impacto se acota a lo observado hasta tener más evidencia.", "global": "Extrapolar una caída global sin evidencia es incorrecto.", "ninguno": "La falta de confirmación externa no equivale a ausencia de impacto."}}
+            ],
+            "review_topics": {"so1": "Descarte de hipótesis", "so2": "Causa probable vs confirmada", "so3": "Información faltante", "so4": "Siguiente paso verificable", "so5": "Determinación de impacto"}
           }
         }
       ],

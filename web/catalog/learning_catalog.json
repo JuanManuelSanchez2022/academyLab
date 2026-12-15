@@ -249,7 +249,10 @@
             "DNS",
             "HTTP y HTTPS",
             "Puertos",
-            "Conceptos de conectividad"
+            "Conceptos de conectividad",
+            "Diagnóstico de resolución DNS",
+            "Diagnóstico de conectividad",
+            "Diagnóstico de respuestas HTTP"
           ],
           "module_ids": [
             "networking-support-basics",
@@ -257,14 +260,17 @@
             "networking-ip-addressing",
             "networking-dns-resolution",
             "networking-tcp-udp-ports",
-            "networking-diagnostics-evidence"
+            "networking-diagnostics-evidence",
+            "networking-diagnostico-dns",
+            "networking-diagnostico-conectividad",
+            "networking-diagnostico-http"
           ],
           "prerequisites": [],
           "competency_ids": [
             "networking-basic-concepts"
           ],
           "availability": "available",
-          "availability_note": "Curso básico con escenarios y evaluación conceptual disponibles; no ejecuta diagnósticos de red reales."
+          "availability_note": "Nueve módulos con escenarios de diagnóstico simulado y evaluación conceptual; no ejecuta diagnósticos de red reales."
         },
         "intermediate": {
           "contents": [
@@ -318,7 +324,8 @@
             "NULL y valores ausentes",
             "INNER JOIN y LEFT JOIN",
             "Subconsultas y CASE",
-            "Calidad de datos"
+            "Calidad de datos",
+            "Investigación integradora"
           ],
           "module_ids": [
             "sql-operational-queries",
@@ -326,14 +333,15 @@
             "sql-null-handling",
             "sql-joins-relationships",
             "sql-subqueries-case",
-            "sql-data-quality"
+            "sql-data-quality",
+            "sql-integration-investigation"
           ],
           "prerequisites": [],
           "competency_ids": [
             "sql-basic-queries"
           ],
           "availability": "available",
-          "availability_note": "Las consultas y prácticas usan SQLite local en memoria con una tabla sintética de solo lectura."
+          "availability_note": "Las consultas y prácticas usan SQLite local en memoria con tablas sintéticas de solo lectura; incluye módulo integrador de investigación."
         },
         "intermediate": {
           "contents": [
@@ -383,7 +391,10 @@
             "IAM y seguridad",
             "Amazon S3",
             "Observabilidad",
-            "Integración y soporte"
+            "Integración y soporte",
+            "Diagnóstico de acceso IAM",
+            "Diagnóstico de acceso S3",
+            "Diagnóstico con CloudWatch"
           ],
           "module_ids": [
             "aws-cloud-computing-foundations",
@@ -391,14 +402,17 @@
             "aws-iam-security",
             "aws-s3-fundamentals",
             "aws-observability-introduction",
-            "aws-support-integration"
+            "aws-support-integration",
+            "aws-iam-diagnostico",
+            "aws-s3-diagnostico",
+            "aws-cloudwatch-diagnostico"
           ],
           "prerequisites": [],
           "competency_ids": [
             "aws-basic-concepts"
           ],
           "availability": "available",
-          "availability_note": "Seis módulos con prácticas y evaluaciones locales; no se conecta a AWS ni realiza operaciones."
+          "availability_note": "Nueve módulos con prácticas de diagnóstico simulado y evaluaciones locales; no se conecta a AWS ni realiza operaciones."
         },
         "intermediate": {
           "contents": [
@@ -451,7 +465,9 @@
             "Variables y estructuras",
             "Condiciones y ciclos",
             "Funciones",
-            "Lectura de archivos"
+            "Lectura de archivos",
+            "Codificación: variables y bucles",
+            "Codificación: funciones y agrupación"
           ],
           "module_ids": [
             "python-support-basics",
@@ -459,14 +475,16 @@
             "python-conditionals-loops",
             "python-lists-dicts",
             "python-functions",
-            "python-csv-errors"
+            "python-csv-errors",
+            "python-coding-basics",
+            "python-coding-data"
           ],
           "prerequisites": [],
           "competency_ids": [
             "python-basic-programming"
           ],
           "availability": "available",
-          "availability_note": "Las prácticas ejecutan procesadores Python permitidos sobre archivos CSV sintéticos locales; no aceptan código arbitrario."
+          "availability_note": "Ocho módulos con procesadores permitidos y codificación en entorno restringido (AST validado, sin importaciones ni acceso a archivos); no se acepta código arbitrario del servidor."
         },
         "intermediate": {
           "contents": [
@@ -516,7 +534,8 @@
             "Tickets",
             "Logs",
             "Procedimientos",
-            "Identificación de errores"
+            "Identificación de errores",
+            "Incidente abierto integrador"
           ],
           "module_ids": [
             "support-incident-basics",
@@ -524,7 +543,8 @@
             "support-classification-severity",
             "support-log-reading",
             "support-error-anomalies",
-            "support-evidence-documentation"
+            "support-evidence-documentation",
+            "support-open-incident"
           ],
           "prerequisites": [],
           "competency_ids": [
@@ -746,6 +766,11 @@
       "level_id": "basic"
     },
     {
+      "id": "sql-integration-investigation",
+      "course_id": "sql",
+      "level_id": "basic"
+    },
+    {
       "id": "aws-cloud-computing-foundations",
       "course_id": "aws",
       "level_id": "basic"
@@ -776,6 +801,21 @@
       "level_id": "basic"
     },
     {
+      "id": "aws-iam-diagnostico",
+      "course_id": "aws",
+      "level_id": "basic"
+    },
+    {
+      "id": "aws-s3-diagnostico",
+      "course_id": "aws",
+      "level_id": "basic"
+    },
+    {
+      "id": "aws-cloudwatch-diagnostico",
+      "course_id": "aws",
+      "level_id": "basic"
+    },
+    {
       "id": "networking-support-basics",
       "course_id": "networking",
       "level_id": "basic"
@@ -795,6 +835,16 @@
       "course_id": "production-support",
       "level_id": "basic",
       "type": "project"
+    },
+    {
+      "id": "support-evidence-documentation",
+      "course_id": "production-support",
+      "level_id": "basic"
+    },
+    {
+      "id": "support-open-incident",
+      "course_id": "production-support",
+      "level_id": "basic"
     },
     {
       "id": "support-incident-analysis",
@@ -832,6 +882,21 @@
       "level_id": "basic"
     },
     {
+      "id": "networking-diagnostico-dns",
+      "course_id": "networking",
+      "level_id": "basic"
+    },
+    {
+      "id": "networking-diagnostico-conectividad",
+      "course_id": "networking",
+      "level_id": "basic"
+    },
+    {
+      "id": "networking-diagnostico-http",
+      "course_id": "networking",
+      "level_id": "basic"
+    },
+    {
       "id": "python-variables-types",
       "course_id": "python",
       "level_id": "basic"
@@ -857,6 +922,16 @@
       "level_id": "basic"
     },
     {
+      "id": "python-coding-basics",
+      "course_id": "python",
+      "level_id": "basic"
+    },
+    {
+      "id": "python-coding-data",
+      "course_id": "python",
+      "level_id": "basic"
+    },
+    {
       "id": "support-production-function",
       "course_id": "production-support",
       "level_id": "basic"
@@ -875,11 +950,6 @@
       "id": "support-error-anomalies",
       "course_id": "production-support",
       "level_id": "basic"
-    },
-    {
-      "id": "support-incident-analysis",
-      "course_id": "production-support",
-      "level_id": "intermediate"
     },
     {
       "id": "support-cross-domain-investigation",
@@ -989,6 +1059,11 @@
       "type": "conceptual"
     },
     {
+      "id": "sql-integration-assessment",
+      "module_id": "sql-integration-investigation",
+      "type": "conceptual"
+    },
+    {
       "id": "aws-cloud-foundations-assessment",
       "module_id": "aws-cloud-computing-foundations",
       "type": "conceptual"
@@ -1019,8 +1094,38 @@
       "type": "incident_resolution"
     },
     {
+      "id": "aws-iam-diag-assessment",
+      "module_id": "aws-iam-diagnostico",
+      "type": "conceptual"
+    },
+    {
+      "id": "aws-s3-diag-assessment",
+      "module_id": "aws-s3-diagnostico",
+      "type": "conceptual"
+    },
+    {
+      "id": "aws-cw-diag-assessment",
+      "module_id": "aws-cloudwatch-diagnostico",
+      "type": "conceptual"
+    },
+    {
       "id": "networking-basics-assessment",
       "module_id": "networking-support-basics",
+      "type": "conceptual"
+    },
+    {
+      "id": "networking-dns-diag-assessment",
+      "module_id": "networking-diagnostico-dns",
+      "type": "conceptual"
+    },
+    {
+      "id": "networking-conn-diag-assessment",
+      "module_id": "networking-diagnostico-conectividad",
+      "type": "conceptual"
+    },
+    {
+      "id": "networking-http-diag-assessment",
+      "module_id": "networking-diagnostico-http",
       "type": "conceptual"
     },
     {
@@ -1234,6 +1339,16 @@
       "type": "conceptual"
     },
     {
+      "id": "python-coding-basics-assessment",
+      "module_id": "python-coding-basics",
+      "type": "conceptual"
+    },
+    {
+      "id": "python-coding-data-assessment",
+      "module_id": "python-coding-data",
+      "type": "conceptual"
+    },
+    {
       "id": "support-func-assessment",
       "module_id": "support-production-function",
       "type": "conceptual"
@@ -1257,6 +1372,11 @@
       "id": "support-doc-assessment",
       "module_id": "support-evidence-documentation",
       "type": "conceptual"
+    },
+    {
+      "id": "support-open-assessment",
+      "module_id": "support-open-incident",
+      "type": "incident_resolution"
     },
     {
       "id": "linux-intermediate-troubleshooting-assessment",

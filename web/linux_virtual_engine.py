@@ -910,28 +910,30 @@ class VirtualLinuxEngine:
         redirects = [
             index
             for index, token in enumerate(tokens)
-            if not token.quoted and token.value.startswith(">")
+            if not token.quoted and token.value in (">", ">>")
         ]
         if not redirects:
             for token in tokens:
                 if not token.quoted and "<" in token.value:
                     raise VirtualLinuxError("La redirección '<' no está permitida.")
-            return tokens, None, None
+            return tokens, None, None, None
 
         if len(redirects) > 1:
             raise VirtualLinuxError("Redirección múltiple no permitida.")
 
         index = redirects[0]
-        if tokens[index].value != ">":
+        operador = tokens[index].value
+        if operador not in (">", ">>"):
             raise VirtualLinuxError("Redirección no permitida.")
         if index + 1 >= len(tokens):
             raise VirtualLinuxError("Redirección sin destino.")
         if index + 2 < len(tokens):
             raise VirtualLinuxError("Argumentos no permitidos después de la redirección.")
 
+        modo = "append" if operador == ">>" else "overwrite"
         destino = tokens[index + 1].value
         contenido = " ".join(token.value for token in tokens[1:index])
-        return tokens[:index], destino, contenido
+        return tokens[:index], destino, contenido, modo
 
     # ------------------------------------------------------------------
     # Comandos
@@ -1133,6 +1135,38 @@ class VirtualLinuxEngine:
         mutated = self._create_file_at(filesystem, args[0].value, "", overwrite=False)
         return "", None, None, mutated
 
+    def _read_file_at(self, filesystem: VirtualFilesystem, target: str) -> str | None:
+        """Lee el contenido de un archivo dado su ruta relativa o absoluta."""
+        if target.startswith("/"):
+            current = filesystem.root
+        else:
+            current = filesystem.cwd
+        if not isinstance(current, VirtualDirectory):
+            return None
+
+        parts = [part for part in target.split("/") if part not in ("", ".")]
+        if not parts:
+            return None
+
+        for part in parts[:-1]:
+            if part == "..":
+                if current.parent is None:
+                    return None
+                current = current.parent
+                continue
+            child = current.children.get(part)
+            if child is None or not isinstance(child, VirtualDirectory):
+                return None
+            current = child
+
+        filename = parts[-1]
+        if filename == "..":
+            return None
+        existing = current.children.get(filename)
+        if existing is None or not isinstance(existing, VirtualFile):
+            return None
+        return existing.content
+
     def _create_file_at(self, filesystem: VirtualFilesystem, target: str, content: str,
                         overwrite: bool = True) -> bool:
         if target.startswith("/"):
@@ -1205,9 +1239,13 @@ class VirtualLinuxEngine:
 
     def _cmd_echo(self, args: list[_Token], filesystem: VirtualFilesystem):
         tokens = [_Token("echo", False)] + list(args)
-        parts, destino, contenido = self._parse_redirect(tokens)
+        parts, destino, contenido, modo = self._parse_redirect(tokens)
 
         if destino is not None:
+            if modo == "append":
+                existing = self._read_file_at(filesystem, destino)
+                if existing:
+                    contenido = existing + "\n" + contenido
             mutated = self._create_file_at(filesystem, destino, contenido)
             return "", None, None, mutated
 
@@ -1417,7 +1455,7 @@ class VirtualLinuxEngine:
                 if target is not None:
                     raise VirtualLinuxError("wc: demasiados operandos.")
                 target = arg
-                i += 1
+            i += 1
 
         if target is None:
             raise VirtualLinuxError("wc: se requiere un archivo.")

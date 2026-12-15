@@ -22,9 +22,9 @@ import progress_store
 BASIC_COURSE_IDS = ("linux", "networking", "sql", "aws", "python", "production-support")
 NEW_COURSE_IDS = ("networking", "python", "production-support")
 EXPECTED_MODULE_COUNT = {
-    "networking": 6,
-    "python": 6,
-    "production-support": 6,
+    "networking": 9,
+    "python": 8,
+    "production-support": 7,
 }
 
 
@@ -74,6 +74,8 @@ class P0BasicCoursesTest(unittest.TestCase):
             payload["answer"] = str(
                 output["counts"][field] if field == "ERROR" else output[field]
             )
+        elif exercise["type"] == "python_code":
+            payload["code"] = exercise.get("example_code", "")
         elif exercise["type"] == "incident_report":
             payload["answer"] = {
                 **exercise["accepted_answer"],
@@ -123,7 +125,7 @@ class P0BasicCoursesTest(unittest.TestCase):
 
     # 6. Validacion de ejercicios (tipos y campos)
     def test_exercise_structure(self):
-        allowed = {"choice", "python_result", "incident_report"}
+        allowed = {"choice", "python_result", "python_code", "incident_report"}
         for course_id in NEW_COURSE_IDS:
             course = self.course(course_id)
             for module in course["modules"]:
@@ -141,6 +143,9 @@ class P0BasicCoursesTest(unittest.TestCase):
                         self.assertIn("processor", exercise)
                         self.assertIn("answer_field", exercise)
                         self.assertIn("accepted_answer", exercise)
+                    elif exercise["type"] == "python_code":
+                        self.assertIn("expected_variable", exercise)
+                        self.assertIn("expected_value", exercise)
                     elif exercise["type"] == "incident_report":
                         fields = {
                             f["id"] for f in exercise["fields"] if f.get("type") != "textarea"
@@ -203,6 +208,8 @@ class P0BasicCoursesTest(unittest.TestCase):
             )
         elif exercise["type"] == "python_result":
             payload["answer"] = "0"
+        elif exercise["type"] == "python_code":
+            payload["code"] = "respuesta_incorrecta = -999"
         elif exercise["type"] == "incident_report":
             answer = dict(exercise["accepted_answer"])
             field = next(iter(answer))

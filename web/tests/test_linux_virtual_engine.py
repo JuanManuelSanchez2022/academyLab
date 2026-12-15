@@ -965,9 +965,19 @@ class HardeningParserTests(unittest.TestCase):
         self.assertIsNotNone(result["error"])
 
     def test_double_redirect_rejected(self):
-        result = self.engine.execute(self.learner_id, 'echo "a" >> x')
+        # Two simultaneous redirections are rejected; a single append (>>)
+        # is a supported redirection used by course exercises.
+        result = self.engine.execute(self.learner_id, 'echo "a" > x > y')
         self.assertFalse(result["ok"])
         self.assertIsNotNone(result["error"])
+        result = self.engine.execute(self.learner_id, 'echo "a" > x')
+        self.assertTrue(result["ok"])
+        result = self.engine.execute(self.learner_id, 'echo "b" >> x')
+        self.assertTrue(result["ok"])
+        result = self.engine.execute(self.learner_id, "cat x")
+        self.assertTrue(result["ok"])
+        self.assertIn("a", result["output"])
+        self.assertIn("b", result["output"])
 
     def test_isolation_between_learners(self):
         other = make_learner_id()
@@ -1461,6 +1471,15 @@ class NewCommandsTests(unittest.TestCase):
         r = self.engine.execute(self.learner_id, "wc f.txt")
         self.assertTrue(r["ok"])
         self.assertIn("f.txt", r["output"])
+
+    def test_wc_combined_options(self):
+        # Regression: option parsing must advance to the file operand
+        # instead of looping forever on the first option.
+        self.engine.execute(self.learner_id, 'echo "hola mundo" > f.txt')
+        r = self.engine.execute(self.learner_id, "wc -l -w f.txt")
+        self.assertTrue(r["ok"])
+        self.assertIn("1", r["output"])
+        self.assertIn("2", r["output"])
 
     def test_date_returns_iso(self):
         r = self.engine.execute(self.learner_id, "date")
