@@ -250,6 +250,8 @@ def _public_content(value):
         "expected_variable",
         "expected_value",
         "expected_output",
+        "example_query",
+        "example_code",
     }
     if isinstance(value, dict):
         return {
@@ -1322,6 +1324,11 @@ def submit_exercise(payload):
                 "commands": execution_result.get("commands", []),
             }
         elif exercise["type"] == "linux_terminal":
+            if any(
+                key in payload
+                for key in ("command", "commands", "shell", "script", "cmd", "command_line")
+            ):
+                raise ValueError("No se aceptan comandos de consola desde el navegador.")
             correct, feedback, execution_result = linux_virtual_adapter.evaluate_exercise(
                 learner_id, exercise
             )

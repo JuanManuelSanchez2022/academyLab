@@ -389,7 +389,7 @@ function buildInputExercise(module, exercise) {
     input.name = "answer";
     input.maxLength = 100;
     input.autocomplete = "off";
-    input.placeholder = exercise.type === "python_result" ? "Escribe tu resultado esperado" : "";
+    input.placeholder = exercise.type === "python_result" ? "Escribe el resultado que debería producir el código" : "";
     input.required = true;
     input.setAttribute("aria-label", "Respuesta del ejercicio");
   }
@@ -724,9 +724,21 @@ async function loadCourse() {
     if (course.environment_required) {
       const notice = document.getElementById("environment-notice");
       notice.hidden = false;
-      notice.textContent =
-        (course.environment_status && course.environment_status.reason) ||
-        "Ubuntu/WSL 2 no está disponible. Las prácticas y evaluaciones Linux permanecen bloqueadas.";
+      const hasVirtualTerminal = course.modules.some((module) =>
+        [module.guided_practice, module.independent_practice]
+          .filter(Boolean)
+          .some((exercise) => exercise.type === "linux_terminal")
+      );
+      if (hasVirtualTerminal) {
+        notice.textContent =
+          (course.environment_status && course.environment_status.reason)
+            ? `${course.environment_status.reason} La terminal virtual Linux está disponible para practicar comandos básicos sin WSL.`
+            : "Ubuntu/WSL 2 no está disponible. La terminal virtual Linux está disponible; los ejercicios que requieren Ubuntu real permanecen bloqueados.";
+      } else {
+        notice.textContent =
+          (course.environment_status && course.environment_status.reason) ||
+          "Ubuntu/WSL 2 no está disponible. Las prácticas y evaluaciones Linux permanecen bloqueadas.";
+      }
     }
     if (course.project_id) document.getElementById("project-link-section").hidden = false;
     const started = await window.learningClient.postJson("/api/learning/start-course", {

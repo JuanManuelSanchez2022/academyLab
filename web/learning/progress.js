@@ -14,6 +14,12 @@ const statusLabels = {
   blocked_environment: "Bloqueado por entorno",
 };
 
+const activityTypeLabels = {
+  exercise: "Ejercicio",
+  assessment: "Evaluación",
+  project: "Proyecto integrador",
+};
+
 function appendText(parent, tagName, text, className) {
   const element = document.createElement(tagName);
   if (className) element.className = className;
@@ -25,6 +31,104 @@ function appendText(parent, tagName, text, className) {
 function formatDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function safeParse(jsonString) {
+  try {
+    return JSON.parse(jsonString);
+  } catch {
+    return null;
+  }
+}
+
+function renderAnswerSummary(answers, activityType) {
+  const container = document.createElement("div");
+  container.className = "answer-summary";
+
+  if (!answers || typeof answers !== "object") {
+    appendText(container, "p", "Sin respuesta registrada.", "empty");
+    return container;
+  }
+
+  const keys = Object.keys(answers);
+  if (keys.length === 0) {
+    appendText(container, "p", "Sin respuesta registrada.", "empty");
+    return container;
+  }
+
+  keys.forEach((key) => {
+    const value = answers[key];
+    const item = document.createElement("div");
+    item.className = "answer-summary__item";
+
+    const label = document.createElement("span");
+    label.className = "answer-summary__label";
+    const displayLabel = key === "answer" ? "Respuesta" :
+                         key === "query" ? "Consulta SQL" :
+                         key === "code" ? "Código Python" :
+                         key;
+    label.textContent = displayLabel + ":";
+    item.append(label);
+
+    const val = document.createElement("span");
+    val.className = "answer-summary__value";
+    if (typeof value === "string") {
+      val.textContent = value.length > 200 ? value.slice(0, 200) + "…" : value;
+    } else {
+      val.textContent = JSON.stringify(value).slice(0, 200) + (JSON.stringify(value).length > 200 ? "…" : "");
+    }
+    item.append(val);
+
+    container.append(item);
+  });
+
+  return container;
+}
+
+function renderResultSummary(result, activityType) {
+  const container = document.createElement("div");
+  container.className = "result-summary";
+
+  if (!result || typeof result !== "object") {
+    appendText(container, "p", "Sin resultado disponible.", "empty");
+    return container;
+  }
+
+  if (activityType === "assessment") {
+    const score = result.score_percent !== undefined ? result.score_percent : "—";
+    const passed = result.passed !== undefined ? (result.passed ? "Aprobada" : "No aprobada") : "—";
+    const correct = result.correct_count !== undefined ? result.correct_count : "—";
+    const total = result.question_count !== undefined ? result.question_count : "—";
+
+    appendText(container, "p", `Resultado: ${passed}`, result.passed ? "pass" : "fail");
+    appendText(container, "p", `Puntaje: ${score}% · ${correct}/${total} correctas`);
+    if (result.review_recommendations && result.review_recommendations.length) {
+      appendText(container, "p", `Repaso recomendado: ${result.review_recommendations.join(", ")}`);
+    }
+  } else if (activityType === "exercise") {
+    const passed = result.passed !== undefined ? (result.passed ? "Aprobado" : "Requiere repaso") : "—";
+    const score = result.score_percent !== undefined ? result.score_percent : "—";
+    appendText(container, "p", `Resultado: ${passed}`, result.passed ? "pass" : "fail");
+    appendText(container, "p", `Puntaje: ${score}%`);
+    if (result.feedback) {
+      appendText(container, "p", `Retroalimentación: ${result.feedback}`);
+    }
+    if (result.review_recommendations && result.review_recommendations.length) {
+      appendText(container, "p", `Repaso recomendado: ${result.review_recommendations.join(", ")}`);
+    }
+  } else if (activityType === "project") {
+    const passed = result.passed !== undefined ? (result.passed ? "Aprobado" : "Requiere revisión") : "—";
+    const score = result.score_percent !== undefined ? result.score_percent : "—";
+    appendText(container, "p", `Resultado: ${passed}`, result.passed ? "pass" : "fail");
+    appendText(container, "p", `Puntaje: ${score}%`);
+    if (result.feedback) {
+      appendText(container, "p", `Retroalimentación: ${result.feedback}`);
+    }
+  } else {
+    appendText(container, "p", "Resultado disponible.", "empty");
+  }
+
+  return container;
 }
 
 function renderCourses(progress, catalog) {
@@ -103,26 +207,21 @@ function renderAttempts(progress, catalog) {
     const summary = document.createElement("summary");
     const course = catalog.courses.find((item) => item.id === attempt.course_id);
     summary.textContent =
-      `${course ? course.title : attempt.course_id} · ${attempt.activity_type} · intento ${attempt.attempt_number} · ${attempt.score_percent}% · ${statusLabels[attempt.status] || attempt.status} · ${formatDate(attempt.created_at)}`;
+      `${course ? course.title : attempt.course_id} · ${activityTypeLabels[attempt.activity_type] || attempt.activity_type} · intento ${attempt.attempt_number} · ${attempt.score_percent}% · ${statusLabels[attempt.status] || attempt.status} · ${formatDate(attempt.created_at)}`;
     card.append(summary);
+
     const answers = document.createElement("section");
     appendText(answers, "h4", "Respuestas enviadas");
-    const answerOutput = document.createElement("pre");
-    try {
-      answerOutput.textContent = JSON.stringify(JSON.parse(attempt.answers_json), null, 2);
-    } catch (error) {
-      answerOutput.textContent = "No se pudieron leer las respuestas guardadas.";
-    }
-    answers.append(answerOutput);
-    appendText(answers, "h4", "Resultado y retroalimentación");
-    const resultOutput = document.createElement("pre");
-    try {
-      resultOutput.textContent = JSON.stringify(JSON.parse(attempt.result_json), null, 2);
-    } catch (error) {
-      resultOutput.textContent = "No se pudo leer el resultado guardado.";
-    }
-    answers.append(resultOutput);
+    const parsedAnswers = safeParse(attempt.answers_json);
+    answers.append(renderAnswerSummary(parsedAnswers, attempt.activity_type));
     card.append(answers);
+
+    const results = document.createElement("section");
+    appendText(results, "h4", "Resultado y retroalimentación");
+    const parsedResult = safeParse(attempt.result_json);
+    results.append(renderResultSummary(parsedResult, attempt.activity_type));
+    card.append(results);
+
     attemptList.append(card);
   });
 }
