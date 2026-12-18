@@ -20,6 +20,12 @@ import progress_store
 class LearningServiceTests(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
+        self.study_routes_test_mode = mock.patch.object(
+            learning_service,
+            "_study_routes_test_mode",
+            return_value=False,
+        )
+        self.study_routes_test_mode.start()
         self.original_database = progress_store.DATABASE
         progress_store.DATABASE = Path(self.temp_dir.name) / "progress.sqlite3"
         progress_store.initialize()
@@ -29,6 +35,7 @@ class LearningServiceTests(unittest.TestCase):
         self.learner_id = str(uuid.uuid4())
 
     def tearDown(self):
+        self.study_routes_test_mode.stop()
         progress_store.DATABASE = self.original_database
         linux_virtual_engine.VIRTUAL_FS_DIR = self.original_fs_dir
         self.temp_dir.cleanup()
@@ -39,6 +46,28 @@ class LearningServiceTests(unittest.TestCase):
             if item["id"] == course_id
         )
         return course, course["modules"][0]
+
+    def test_intermediate_log_correlation_module_structure(self):
+        course = next(
+            item
+            for item in learning_service.content("intermediate")["courses"]
+            if item["id"] == "production-support"
+        )
+        module = next(
+            item
+            for item in course["modules"]
+            if item["id"] == "support-log-correlation"
+        )
+        self.assertTrue(module["objective"])
+        self.assertGreaterEqual(len(module["explanation"]), 4)
+        self.assertIn("worked_example", module)
+        self.assertEqual(module["guided_practice"]["type"], "choice")
+        self.assertEqual(module["independent_practice"]["type"], "incident_report")
+        self.assertEqual(len(module["assessment"]["questions"]), 5)
+        self.assertEqual(
+            set(module["assessment"]["review_topics"]),
+            {question["id"] for question in module["assessment"]["questions"]},
+        )
 
     @staticmethod
     def assessment_answers(module, incorrect_questions=()):
@@ -301,6 +330,22 @@ class LearningServiceTests(unittest.TestCase):
         })
         self.assertFalse(result["passed"])
         self.assertIn("SELECT", result["feedback"])
+
+    def test_study_routes_test_mode_bypasses_intermediate_prerequisites(self):
+        with mock.patch.object(
+            learning_service,
+            "_study_routes_test_mode",
+            return_value=True,
+        ):
+            progress = learning_service.start_course(
+                self.learner_id,
+                "sql",
+                level_id="intermediate",
+            )
+        self.assertTrue(any(
+            item["course_id"] == "sql"
+            for item in progress["courses"]
+        ))
 
     def test_public_catalog_reflects_linux_runtime_and_all_basic_modules(self):
         unavailable = {
@@ -821,7 +866,7 @@ class LinuxCourseDecouplingTests(unittest.TestCase):
             course = learning_service.get_course("linux")
             self.assertTrue(course.get("modules"))
             self.assertFalse(course["environment_status"]["available"])
-            self.assertEqual(course["availability"], "pending_environment")
+            self.assertEqual(course["availability"], "available")
             check_mock.assert_not_called()
             invoke_mock.assert_not_called()
             status_mock.assert_called_once()

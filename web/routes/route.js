@@ -72,13 +72,13 @@ function renderCourse(course, level, levelTitle, catalog, recommendedOrder) {
   );
   appendText(card, "p", levelContent.availability_note, "availability-note");
 
-  if (level.id === "basic" && ["available", "pending_environment"].includes(levelContent.availability)) {
+  if (["available", "pending_environment"].includes(levelContent.availability)) {
     const courseLink = document.createElement("a");
     courseLink.className = "button button--primary course-entry-link";
-    courseLink.href = `/courses/${encodeURIComponent(course.id)}/?level=basic`;
+    courseLink.href = `/courses/${encodeURIComponent(course.id)}/?level=${encodeURIComponent(level.id)}`;
     courseLink.textContent = levelContent.availability === "pending_environment"
       ? "Ver curso · entorno pendiente →"
-      : "Ingresar al curso Básico →";
+      : `Ingresar al curso ${level.title} →`;
     card.append(courseLink);
   }
 

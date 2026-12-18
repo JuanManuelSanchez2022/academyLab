@@ -1,4 +1,5 @@
 import inspect
+import subprocess
 import sys
 import unittest
 import uuid
@@ -47,6 +48,117 @@ class LinuxRuntimeTests(unittest.TestCase):
             "  Debian          Stopped         1\r\n"
         )
         self.assertEqual(linux_runtime._parse_wsl_list(output), {"ubuntu": 2, "debian": 1})
+
+    def test_check_distro_installed_detects_running_ubuntu(self):
+        list_output = (
+            "  NAME            STATE           VERSION\r\n"
+            "* Ubuntu-24.04    Running         2\r\n"
+        )
+        with (
+            mock.patch.object(linux_runtime.os, "name", "nt"),
+            mock.patch.object(
+                linux_runtime,
+                "_invoke_wsl",
+                return_value=(0, list_output, ""),
+            ),
+        ):
+            result = linux_runtime._check_distro_installed()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["distribution"], "Ubuntu-24.04")
+        self.assertEqual(result["state"], "running")
+        self.assertEqual(result["version"], 2)
+        self.assertIsNone(result["reason"])
+
+    def test_check_distro_installed_detects_stopped_ubuntu(self):
+        list_output = (
+            "  NAME            STATE           VERSION\r\n"
+            "* Ubuntu-24.04    Stopped         2\r\n"
+        )
+        with (
+            mock.patch.object(linux_runtime.os, "name", "nt"),
+            mock.patch.object(
+                linux_runtime,
+                "_invoke_wsl",
+                return_value=(0, list_output, ""),
+            ),
+        ):
+            result = linux_runtime._check_distro_installed()
+        self.assertFalse(result["available"])
+        self.assertEqual(result["distribution"], "Ubuntu-24.04")
+        self.assertEqual(result["state"], "stopped")
+        self.assertEqual(result["version"], 2)
+        self.assertIn("stopped", result["reason"].casefold())
+
+    def test_check_distro_installed_handles_default_asterisk_and_spaces(self):
+        list_output = (
+            "NAME            STATE           VERSION\n"
+            "Ubuntu-24.04    Running         2\n"
+            "* Ubuntu        Stopped         2\n"
+        )
+        with (
+            mock.patch.object(linux_runtime.os, "name", "nt"),
+            mock.patch.object(
+                linux_runtime,
+                "_invoke_wsl",
+                return_value=(0, list_output, ""),
+            ),
+        ):
+            result = linux_runtime._check_distro_installed()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["distribution"], "Ubuntu-24.04")
+        self.assertEqual(result["state"], "running")
+        self.assertEqual(result["version"], 2)
+
+    def test_check_distro_installed_missing_distribution(self):
+        list_output = (
+            "  NAME            STATE           VERSION\r\n"
+            "  Debian          Stopped         1\r\n"
+        )
+        with (
+            mock.patch.object(linux_runtime.os, "name", "nt"),
+            mock.patch.object(
+                linux_runtime,
+                "_invoke_wsl",
+                return_value=(0, list_output, ""),
+            ),
+        ):
+            result = linux_runtime._check_distro_installed()
+        self.assertFalse(result["available"])
+        self.assertIsNone(result["distribution"])
+        self.assertIsNone(result["state"])
+        self.assertIsNone(result["version"])
+        self.assertIn("No se encontró", result["reason"])
+
+    def test_check_distro_installed_query_error(self):
+        with (
+            mock.patch.object(linux_runtime.os, "name", "nt"),
+            mock.patch.object(
+                linux_runtime,
+                "_invoke_wsl",
+                return_value=(1, "", "Error simulado de WSL"),
+            ),
+        ):
+            result = linux_runtime._check_distro_installed()
+        self.assertFalse(result["available"])
+        self.assertIsNone(result["distribution"])
+        self.assertIsNone(result["state"])
+        self.assertIsNone(result["version"])
+        self.assertIn("código 1", result["reason"])
+
+    def test_check_distro_installed_empty_or_unexpected_output(self):
+        for output in ("", "   \n", "esto no es una salida de wsl\n"):
+            with (
+                mock.patch.object(linux_runtime.os, "name", "nt"),
+                mock.patch.object(
+                    linux_runtime,
+                    "_invoke_wsl",
+                    return_value=(0, output, ""),
+                ),
+            ):
+                result = linux_runtime._check_distro_installed()
+            self.assertFalse(result["available"])
+            self.assertIsNone(result["distribution"])
+            self.assertIn("No se encontró", result["reason"])
 
     def test_check_status_accepts_versioned_ubuntu_distribution_name(self):
         list_output = (
@@ -97,7 +209,111 @@ class LinuxRuntimeTests(unittest.TestCase):
         self.assertLess(len(result["reason"]), 200)
         self.assertNotIn("Copyright", result["reason"])
 
-    def test_project_analysis_parses_only_ids_from_actual_command_output(self):
+    def test_decode_output_accepts_str_and_bytes(self):
+        self.assertEqual(linux_runtime._decode_output("hola"), "hola")
+        self.assertEqual(linux_runtime._decode_output(""), "")
+        self.assertEqual(linux_runtime._decode_output(None), "")
+        self.assertEqual(linux_runtime._decode_output("hola".encode("utf-8")), "hola")
+        self.assertEqual(linux_runtime._decode_output("hola".encode("utf-16-le")), "hola")
+        self.assertEqual(linux_runtime._decode_output("distribución ✓".encode("utf-8")), "distribución ✓")
+
+    def test_invoke_wsl_contract_returns_str(self):
+        completed = subprocess.CompletedProcess(
+            args=["wsl.exe"],
+            returncode=0,
+            stdout="ok ✓".encode("utf-8"),
+            stderr=b"",
+        )
+        with (
+            mock.patch.object(linux_runtime, "_wsl_executable", return_value="wsl.exe"),
+            mock.patch.object(linux_runtime.subprocess, "run", return_value=completed),
+        ):
+            code, stdout, stderr = linux_runtime._invoke_wsl(["--version"])
+        self.assertEqual(code, 0)
+        self.assertIsInstance(stdout, str)
+        self.assertIsInstance(stderr, str)
+        self.assertEqual(stdout, "ok ✓")
+
+    def test_check_status_stopped_is_consistent_with_status(self):
+        list_output = (
+            "  NAME            STATE           VERSION\r\n"
+            "* Ubuntu-24.04    Stopped         2\r\n"
+        )
+        with (
+            mock.patch.object(linux_runtime.os, "name", "nt"),
+            mock.patch.object(linux_runtime, "_invoke_wsl", return_value=(0, list_output, "")),
+        ):
+            linux_runtime.clear_status_cache()
+            light = linux_runtime.status(force_refresh=True)
+            detailed = linux_runtime._check_status()
+        self.assertFalse(light["available"])
+        self.assertFalse(detailed["available"])
+        self.assertEqual(light["state"], detailed["state"])
+        self.assertEqual(light["distribution"], detailed["distribution"])
+        self.assertEqual(light["version"], detailed["version"])
+        self.assertEqual(light["reason"], detailed["reason"])
+
+    def test_check_status_running_is_consistent_with_status(self):
+        list_output = (
+            "  NAME            STATE           VERSION\r\n"
+            "* Ubuntu-24.04    Running         2\r\n"
+        )
+
+        def fake_command(arguments, input_bytes=None, timeout=30):
+            if arguments[-2:] == ["/usr/bin/id", "-u"]:
+                return 0, "1000", ""
+            if arguments[-2:] == ["/usr/bin/printenv", "HOME"]:
+                return 0, "/home/juan", ""
+            if arguments[-2:] == ["/usr/bin/uname", "-r"]:
+                return 0, "6.18.58.1-microsoft-standard-WSL2", ""
+            if "command -v" in arguments[-1]:
+                return 0, "", ""
+            return 0, "", ""
+
+        with (
+            mock.patch.object(linux_runtime.os, "name", "nt"),
+            mock.patch.object(linux_runtime, "_invoke_wsl", return_value=(0, list_output, "")),
+            mock.patch.object(linux_runtime, "_wsl_command", side_effect=fake_command),
+        ):
+            linux_runtime.clear_status_cache()
+            detailed = linux_runtime._check_status()
+            light = linux_runtime.status(force_refresh=True)
+        self.assertTrue(detailed["available"])
+        self.assertTrue(light["available"])
+        self.assertEqual(detailed["state"], "running")
+        self.assertEqual(light["state"], "running")
+        self.assertEqual(detailed["distribution"], light["distribution"])
+
+    def test_check_status_stopped_does_not_execute_commands(self):
+        list_output = (
+            "  NAME            STATE           VERSION\r\n"
+            "* Ubuntu-24.04    Stopped         2\r\n"
+        )
+        with (
+            mock.patch.object(linux_runtime.os, "name", "nt"),
+            mock.patch.object(linux_runtime, "_invoke_wsl", return_value=(0, list_output, "")),
+            mock.patch.object(linux_runtime, "_wsl_command") as wsl_command,
+        ):
+            result = linux_runtime._check_status()
+        wsl_command.assert_not_called()
+        self.assertFalse(result["available"])
+        self.assertEqual(result["state"], "stopped")
+
+    def test_run_exercise_stopped_does_not_execute(self):
+        with (
+            mock.patch.object(linux_runtime, "_check_status", return_value={
+                "available": False,
+                "state": "stopped",
+                "distribution": "Ubuntu-24.04",
+                "version": 2,
+                "reason": "La distribución Ubuntu-24.04 está stopped.",
+            }),
+            mock.patch.object(linux_runtime, "_wsl_command") as wsl_command,
+        ):
+            with self.assertRaises(linux_runtime.LinuxRuntimeError) as ctx:
+                linux_runtime.run_exercise(str(uuid.uuid4()), "linux-paths-guided")
+        wsl_command.assert_not_called()
+        self.assertIn("stopped", str(ctx.exception).casefold())
         output = (
             "ERROR_IDS_BEGIN\nPX-510\nPX-513\n"
             "PENDING_IDS_BEGIN\nPX-511\n__ACADEMY_CHECK_OK__\n"
@@ -105,11 +321,13 @@ class LinuxRuntimeTests(unittest.TestCase):
         with (
             mock.patch.object(
                 linux_runtime,
-                "status",
+                "_check_status",
                 return_value={
                     "available": True,
                     "distribution": "Ubuntu",
+                    "state": "running",
                     "wsl_version": 2,
+                    "version": 2,
                     "kernel": "test-kernel",
                     "home": "/home/test",
                 },

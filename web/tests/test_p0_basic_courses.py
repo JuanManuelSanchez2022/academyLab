@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import uuid
 from pathlib import Path
+from unittest import mock
 
 
 WEB_DIR = Path(__file__).resolve().parents[1]
@@ -31,6 +32,12 @@ EXPECTED_MODULE_COUNT = {
 class P0BasicCoursesTest(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
+        self.study_routes_test_mode = mock.patch.object(
+            learning_service,
+            "_study_routes_test_mode",
+            return_value=False,
+        )
+        self.study_routes_test_mode.start()
         self.original_database = progress_store.DATABASE
         progress_store.DATABASE = Path(self.temp_dir.name) / "progress.sqlite3"
         progress_store.initialize()
@@ -38,6 +45,7 @@ class P0BasicCoursesTest(unittest.TestCase):
         self.learner_id = str(uuid.uuid4())
 
     def tearDown(self):
+        self.study_routes_test_mode.stop()
         progress_store.DATABASE = self.original_database
         self.temp_dir.cleanup()
 

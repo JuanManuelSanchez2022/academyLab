@@ -537,6 +537,88 @@
           }
         },
         {
+          "id": "support-log-correlation",
+          "title": "Correlación de logs multi-fuente",
+          "objective": "Normalizar eventos, correlacionarlos por identificador y tiempo, reconstruir una línea temporal y distinguir correlación de causalidad.",
+          "concepts": ["Normalización temporal", "Claves de correlación", "Línea temporal", "Matriz de evidencia", "Correlación vs causalidad", "Brechas de datos"],
+          "explanation": [
+            "Correlacionar comienza por una clave común. request_id, trace_id u operation_id permite unir transacciones específicas; el timestamp solo establece una ventana.",
+            "Los logs se normalizan a UTC y conservan identificador, fuente, nivel y timestamp original.",
+            "Una matriz separa hechos observados de interpretación: fila por evento o transacción y columna por fuente.",
+            "Este módulo extiende support-incident-analysis y reutiliza support-log-reading y Python Básico sin repetir lectura básica.",
+            "Una coincidencia temporal es evidencia para una hipótesis, no una prueba de causa."
+          ],
+          "worked_example": {
+            "title": "Reconstruir una transacción de pago",
+            "steps": [
+              "Recibir req-100 desde el resumen de soporte.",
+              "Normalizar los timestamps a UTC ISO 8601.",
+              "Buscar req-100 en logs de aplicación y operación SQL.",
+              "Registrar timeout a 10:00:00Z, ERROR SQL a 10:00:01Z y 504 a 10:00:03Z.",
+              "Construir una matriz con tres fuentes.",
+              "Marcar la brecha: falta el log del proveedor.",
+              "Hipótesis inicial: el upstream respondió fuera del timeout.",
+              "Escalar con request_id, ventana, matriz resumida y evidencia faltante."
+            ],
+            "result": "Se obtiene una línea temporal reproducible y una hipótesis priorizada sin afirmar causalidad no demostrada."
+          },
+          "guided_practice": {
+            "id": "support-log-correlation-guided-timeline",
+            "type": "choice",
+            "title": "Seleccionar la clave de correlación adecuada",
+            "instructions": "Elige la clave que permite unir de forma más precisa los eventos.",
+            "prompt": "Los logs tienen request_id=req-100 y la tabla SQL tiene id_operacion=OP-100. Existe una tabla de mapeo request_id→id_operacion.",
+            "options": [
+              {"id": "mapping", "label": "Usar request_id y la tabla de mapeo"},
+              {"id": "timestamp", "label": "Unir solo por el timestamp"},
+              {"id": "service", "label": "Agrupar por nombre de servicio"}
+            ],
+            "correct_option": "mapping",
+            "feedback_by_option": {
+              "mapping": "Correcto: el mapeo conserva la relación entre dominios.",
+              "timestamp": "Incorrecto: el timestamp no identifica una transacción única.",
+              "service": "Incorrecto: el servicio aporta contexto, pero no une una operación concreta."
+            }
+          },
+          "independent_practice": {
+            "id": "support-log-correlation-independent-report",
+            "type": "incident_report",
+            "title": "Construir una matriz y línea temporal",
+            "instructions": "Separa hechos, correlaciones, hipótesis y datos faltantes.",
+            "prompt": "10:00:00Z timeout Linux; 10:00:01Z ERROR SQL OP-100; 10:00:03Z 504 gateway; el mapeo vincula req-100 con OP-100; falta el log del proveedor.",
+            "fields": [
+              {"id": "correlation_key", "label": "Clave utilizada", "type": "select", "options": [{"id": "mapping", "label": "request_id con tabla de mapeo"}, {"id": "timestamp", "label": "Timestamp únicamente"}, {"id": "service", "label": "Nombre del servicio"}]},
+              {"id": "normalized_window", "label": "Ventana normalizada", "type": "select", "options": [{"id": "utc-three", "label": "10:00:00Z a 10:00:03Z"}, {"id": "unknown", "label": "Ventana desconocida"}, {"id": "local", "label": "Hora local sin conversión"}]},
+              {"id": "primary_hypothesis", "label": "Hipótesis principal", "type": "select", "options": [{"id": "upstream", "label": "El upstream respondió fuera del timeout"}, {"id": "gateway-config", "label": "El gateway está mal configurado"}, {"id": "sql-lock", "label": "La base de datos bloqueó la operación"}]},
+              {"id": "evidence_support", "label": "Evidencia de apoyo", "type": "textarea", "max_length": 300},
+              {"id": "evidence_gap", "label": "Brecha de evidencia", "type": "textarea", "max_length": 300},
+              {"id": "next_step", "label": "Siguiente paso", "type": "select", "options": [{"id": "provider", "label": "Solicitar logs del proveedor con req-100"}, {"id": "change", "label": "Cambiar configuración sin validar"}, {"id": "ignore", "label": "Cerrar sin evidencia adicional"}]},
+              {"id": "summary", "label": "Resumen técnico", "type": "textarea", "max_length": 500}
+            ],
+            "accepted_answer": {"correlation_key": "mapping", "normalized_window": "utc-three", "primary_hypothesis": "upstream", "next_step": "provider"},
+            "required_terms": ["req-100", "UTC", "504", "ERROR", "proveedor"],
+            "incorrect_feedback": "Reconstruye la secuencia con UTC, usa el mapeo y no afirmes causalidad sin el log del proveedor."
+          },
+          "verification": "El servidor valida campos y términos sin ejecutar consultas externas.",
+          "common_errors": [
+            {"error": "Correlacionar solo por timestamp", "cause": "Muchos eventos pueden compartir una ventana.", "recovery": "Usa una clave de transacción y timestamps como segundo criterio."},
+            {"error": "Presentar correlación como causalidad", "cause": "La coincidencia temporal no prueba causalidad.", "recovery": "Etiqueta la relación como hipótesis hasta corroborarla."},
+            {"error": "Mezclar zonas horarias", "cause": "Desplaza la línea temporal.", "recovery": "Normaliza a UTC ISO 8601."}
+          ],
+          "assessment": {
+            "id": "support-log-correlation-assessment",
+            "type": "conceptual",
+            "questions": [
+              {"id": "lc1", "prompt": "¿Cuál es la mejor clave para unir una transacción?", "options": [{"id": "mapping", "label": "request_id o trace_id con mapeo explícito"}, {"id": "timestamp", "label": "Solo el timestamp"}, {"id": "service", "label": "Solo el nombre del servicio"}], "correct_option": "mapping", "feedback_by_option": {"mapping": "Correcto: identifica la transacción.", "timestamp": "El timestamp da una ventana, no una identificación única.", "service": "Aporta contexto, no distingue transacciones."}},
+              {"id": "lc2", "prompt": "¿Qué permite normalizar a UTC?", "options": [{"id": "align", "label": "Alinear zonas horarias distintas"}, {"id": "remove", "label": "Eliminar IDs"}, {"id": "causality", "label": "Demostrar causalidad"}], "correct_option": "align", "feedback_by_option": {"align": "Correcto: permite reconstruir la secuencia.", "remove": "Los IDs siguen siendo necesarios.", "causality": "El tiempo no demuestra causa."}},
+              {"id": "lc3", "prompt": "Dos señales ocurren juntas. ¿Qué conclusión es correcta?", "options": [{"id": "hypothesis", "label": "Existe una hipótesis temporal que requiere corroboración"}, {"id": "confirmed", "label": "La primera causó la segunda"}, {"id": "independent", "label": "Las señales son independientes"}], "correct_option": "hypothesis", "feedback_by_option": {"hypothesis": "Correcto: la proximidad genera hipótesis.", "confirmed": "La cercanía no demuestra causalidad.", "independent": "No hay evidencia para descartarla."}},
+              {"id": "lc4", "prompt": "¿Qué contiene una matriz útil?", "options": [{"id": "facts", "label": "Fuente, timestamp, identificador y hecho observado"}, {"id": "opinions", "label": "Opiniones sin datos"}, {"id": "labels", "label": "Solo la causa final"}], "correct_option": "facts", "feedback_by_option": {"facts": "Correcto: conserva evidencia verificable.", "opinions": "Las opiniones requieren datos.", "labels": "Una causa final es prematura."}},
+              {"id": "lc5", "prompt": "¿Qué hacer ante una brecha de evidencia?", "options": [{"id": "gap", "label": "Declararla y definir cómo obtenerla"}, {"id": "guess", "label": "Rellenarla con una suposición"}, {"id": "ignore", "label": "Ignorarla"}], "correct_option": "gap", "feedback_by_option": {"gap": "Correcto: evita afirmar más de lo observado.", "guess": "Una suposición no sustituye evidencia.", "ignore": "Puede impedir validar la hipótesis."}}
+            ],
+            "review_topics": {"lc1": "Claves de correlación", "lc2": "Normalización UTC", "lc3": "Correlación y causalidad", "lc4": "Matriz de evidencia", "lc5": "Brechas de datos"}
+          }
+        },
+        {
           "id": "support-cross-domain-investigation",
           "title": "Investigación transversal: correlacionar Linux, SQL, AWS, Redes, Python",
           "objective": "Aplicar metodología de investigación estructurada para correlacionar evidencia de 5 dominios (Linux, SQL, AWS, Redes, Python) y producir un informe de incidente con hipótesis priorizada y plan de acción.",

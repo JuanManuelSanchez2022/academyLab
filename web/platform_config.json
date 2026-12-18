@@ -1,3 +1,4 @@
 {
-  "lab_idle_timeout_seconds": 120
+  "lab_idle_timeout_seconds": 120,
+  "study_routes_test_mode": true
 }

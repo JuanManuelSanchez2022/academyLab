@@ -267,11 +267,24 @@ def _wsl_executable():
 
 
 def _decode_output(value):
-    if not value:
+    """Normaliza la salida de WSL a `str`.
+
+    Acepta `str` (contrato actual de `_invoke_wsl`) y `bytes` (por ejemplo, en el
+    camino de timeout o si un llamador interno entrega bytes). No decodifica
+    dos veces y no lanza TypeError por tipo de entrada.
+    """
+    if value is None:
         return ""
-    if b"\x00" in value[:32]:
-        return value.decode("utf-16le", errors="replace")
-    return value.decode("utf-8", errors="replace")
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        data = bytes(value)
+        if not data:
+            return ""
+        if data[:2] in (b"\xff\xfe", b"\xfe\xff") or b"\x00" in data[:32]:
+            return data.decode("utf-16", errors="replace")
+        return data.decode("utf-8", errors="replace")
+    return str(value)
 
 
 def _invoke_wsl(arguments, input_bytes=None, timeout=30):
@@ -325,6 +338,30 @@ def _parse_wsl_list(output):
     return distros
 
 
+def _parse_wsl_list_with_state(output):
+    """Devuelve `{nombre_normalizado: {state, version}}` de `wsl --list --verbose`.
+
+    Unifica la interpretación de nombre, estado y versión para `_check_distro_installed`
+    y `_check_status`. Ignora encabezados y filas inesperadas; conserva el estado
+    tal como lo informa WSL.
+    """
+    distros = {}
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        line = line.lstrip("*").strip()
+        columns = line.split()
+        if len(columns) < 3:
+            continue
+        name = columns[0].casefold()
+        version_token = columns[-1]
+        if not version_token.isdigit():
+            continue
+        distros[name] = {"state": columns[-2], "version": int(version_token)}
+    return distros
+
+
 def _check_distro_installed():
     """Chequeo ligero: solo lista distribuciones WSL, no inicia ninguna."""
     if os.name != "nt":
@@ -356,11 +393,19 @@ def _check_distro_installed():
 
     distros = {}
     for line in stdout.splitlines():
-        columns = line.strip().lstrip("* ").split()
-        if len(columns) >= 3 and columns[-1].isdigit():
-            name = columns[0].casefold()
-            state = columns[-2] if len(columns) >= 4 else "unknown"
-            distros[name] = {"version": int(columns[-1]), "state": state}
+        line = line.strip()
+        if not line:
+            continue
+        line = line.lstrip("*").strip()
+        columns = line.split()
+        if len(columns) < 3:
+            continue
+        name = columns[0].casefold()
+        version_token = columns[-1]
+        state_token = columns[-2]
+        if not version_token.isdigit():
+            continue
+        distros[name] = {"state": state_token, "version": int(version_token)}
 
     distro_name = next(
         (name for name in (DISTRO.casefold(), *[n for n in sorted(distros) if n.startswith(DISTRO.casefold() + "-")]) if name in distros),
@@ -376,13 +421,14 @@ def _check_distro_installed():
         }
 
     info = distros[distro_name]
-    is_running = info["state"].casefold() == "running"
+    state = info["state"].casefold()
+    is_running = state == "running"
     return {
         "available": is_running,
         "distribution": DISTRO,
-        "state": info["state"],
+        "state": state,
         "version": info["version"],
-        "reason": None if is_running else f"La distribución {DISTRO} está {info['state']}.",
+        "reason": None if is_running else f"La distribución {DISTRO} está {state}.",
     }
 
 
@@ -415,7 +461,7 @@ def _check_status():
             ),
         }
 
-    distros = _parse_wsl_list(stdout)
+    distros = _parse_wsl_list_with_state(stdout)
     preferred_names = (
         DISTRO.casefold(),
         *(
@@ -432,22 +478,39 @@ def _check_status():
         _set_active_distro(None)
         return {
             "available": False,
+            "state": None,
+            "distribution": None,
+            "version": None,
             "reason": f"No se encontró la distribución {DISTRO}; instálala e inicializa su usuario.",
         }
-    version = distros[distro_name]
+    info = distros[distro_name]
+    state = info["state"]
+    version = info["version"]
+    if state.casefold() == "stopped":
+        _set_active_distro(None)
+        return {
+            "available": False,
+            "state": "stopped",
+            "distribution": DISTRO,
+            "version": version,
+            "reason": f"La distribución {DISTRO} está stopped.",
+        }
     if version != 2:
         _set_active_distro(None)
         return {
             "available": False,
+            "state": state.casefold(),
+            "distribution": DISTRO,
+            "version": version,
             "reason": f"{DISTRO} usa WSL {version}; el curso requiere WSL 2.",
         }
     _set_active_distro(
         next(
             (
-                line.strip().lstrip("* ").split()[0]
+                line.strip().lstrip("*").strip().split(None, 1)[0]
                 for line in stdout.splitlines()
                 if line.strip()
-                and line.strip().lstrip("* ").split()[0].casefold() == distro_name
+                and line.strip().lstrip("*").strip().split(None, 1)[0].casefold() == distro_name
             ),
             DISTRO,
         )
@@ -500,7 +563,9 @@ def _check_status():
     return {
         "available": True,
         "distribution": _get_active_distro(),
+        "state": "running",
         "wsl_version": 2,
+        "version": 2,
         "kernel": kernel.strip(),
         "home": str(home_path),
     }

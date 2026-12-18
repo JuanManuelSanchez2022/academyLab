@@ -152,7 +152,7 @@ class LearningApiSecurityTests(unittest.TestCase):
         for level in route["levels"]:
             self.assertEqual(set(level["course_ids"]), expected_courses)
         basic = next(item for item in catalog["courses"] if item["id"] == "linux")
-        self.assertEqual(basic["contents_by_level"]["basic"]["availability"], "pending_environment")
+        self.assertEqual(basic["contents_by_level"]["basic"]["availability"], "available")
 
     def test_progress_and_session_survive_server_restart_without_duplicate_attempts(self):
         self._request(self.client_a, "/api/learning/session")

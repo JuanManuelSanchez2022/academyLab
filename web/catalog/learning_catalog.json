@@ -133,7 +133,7 @@
               "Distingue hechos, hipótesis y datos faltantes.",
               "Produce una actualización técnica y un escalamiento accionable."
             ],
-            "availability": "blocked_prerequisites"
+            "availability": "available"
           }
         },
         {
@@ -196,8 +196,8 @@
           "competency_ids": [
             "linux-basic-operations"
           ],
-          "availability": "pending_environment",
-          "availability_note": "Requiere Ubuntu en WSL 2 y aprobación de siete módulos con prácticas de comandos reales."
+          "availability": "available",
+          "availability_note": "Activado para pruebas locales; los módulos reales de Linux siguen verificando Ubuntu/WSL cuando está disponible."
         },
         "intermediate": {
           "contents": [
@@ -216,8 +216,8 @@
           "competency_ids": [
             "linux-intermediate-troubleshooting"
           ],
-          "availability": "pending_environment",
-          "availability_note": "Requiere Ubuntu operativo y aprobación de Linux Básico."
+          "availability": "available",
+          "availability_note": "Activado para desarrollo y pruebas; la aprobación pedagógica conserva sus prerrequisitos normales."
         },
         "advanced": {
           "contents": [
@@ -288,8 +288,8 @@
           "competency_ids": [
             "networking-intermediate-diagnostics"
           ],
-          "availability": "blocked_prerequisites",
-          "availability_note": "Requiere Redes Básico y fundamentos Linux."
+          "availability": "available",
+          "availability_note": "Activado para desarrollo y pruebas; la aprobación pedagógica conserva sus prerrequisitos normales."
         },
         "advanced": {
           "contents": [
@@ -359,8 +359,8 @@
           "competency_ids": [
             "sql-intermediate-investigation"
           ],
-          "availability": "blocked_prerequisites",
-          "availability_note": "Requiere SQL Básico."
+          "availability": "available",
+          "availability_note": "Activado para desarrollo y pruebas; la aprobación pedagógica conserva sus prerrequisitos normales."
         },
         "advanced": {
           "contents": [
@@ -432,8 +432,8 @@
           "competency_ids": [
             "aws-intermediate-observability"
           ],
-          "availability": "blocked_prerequisites",
-          "availability_note": "Requiere AWS Básico y fundamentos SQL. No se ejecutan consultas ni operaciones AWS en esta etapa."
+          "availability": "available",
+          "availability_note": "Activado para desarrollo y pruebas; no se ejecutan consultas ni operaciones AWS reales."
         },
         "advanced": {
           "contents": [
@@ -502,8 +502,8 @@
           "competency_ids": [
             "python-intermediate-data"
           ],
-          "availability": "blocked_prerequisites",
-          "availability_note": "Requiere Python Básico."
+          "availability": "available",
+          "availability_note": "Activado para desarrollo y pruebas; la aprobación pedagógica conserva sus prerrequisitos normales."
         },
         "advanced": {
           "contents": [
@@ -563,6 +563,8 @@
           ],
           "module_ids": [
             "support-incident-analysis",
+            "support-log-correlation",
+            "support-service-diagnosis",
             "support-cross-domain-investigation"
           ],
           "prerequisites": [
@@ -576,8 +578,8 @@
           "competency_ids": [
             "support-intermediate-investigation"
           ],
-          "availability": "blocked_prerequisites",
-          "availability_note": "Requiere aprobar Production Support Básico y las competencias técnicas básicas relevantes."
+          "availability": "available",
+          "availability_note": "Activado para desarrollo y pruebas; la aprobación pedagógica conserva sus prerrequisitos normales."
         },
         "advanced": {
           "contents": [
@@ -683,6 +685,14 @@
     {
       "id": "support-intermediate-investigation",
       "title": "Investigar y escalar incidentes con evidencia"
+    },
+    {
+      "id": "support-log-correlation",
+      "title": "Correlacionar logs multi-fuente y reconstruir una línea temporal"
+    },
+    {
+      "id": "support-service-diagnosis",
+      "title": "Diagnosticar servicios con RED, estado y health checks"
     },
     {
       "id": "support-advanced-rca",
@@ -848,6 +858,16 @@
     },
     {
       "id": "support-incident-analysis",
+      "course_id": "production-support",
+      "level_id": "intermediate"
+    },
+    {
+      "id": "support-log-correlation",
+      "course_id": "production-support",
+      "level_id": "intermediate"
+    },
+    {
+      "id": "support-service-diagnosis",
       "course_id": "production-support",
       "level_id": "intermediate"
     },
@@ -1141,6 +1161,16 @@
     {
       "id": "support-incident-analysis-assessment",
       "module_id": "support-incident-analysis",
+      "type": "conceptual"
+    },
+    {
+      "id": "support-log-correlation-assessment",
+      "module_id": "support-log-correlation",
+      "type": "conceptual"
+    },
+    {
+      "id": "support-service-diagnosis-assessment",
+      "module_id": "support-service-diagnosis",
       "type": "conceptual"
     },
     {

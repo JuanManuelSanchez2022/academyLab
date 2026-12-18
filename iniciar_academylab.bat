@@ -209,7 +209,7 @@ if "!LAB_READY!"=="0" (
         echo   SALTADO: LAB 01 no iniciado ^(!ERR_LAB!^).
     ) else (
 echo   Iniciando servidor LAB 01 en puerto 8766...
-        powershell -NoProfile -NonInteractive -Command "try { $r = Invoke-RestMethod -Uri '%PLATFORM_URL%/api/lab/start' -Method Post -Body '{}' -ContentType 'application/json' -TimeoutSec 10; Write-Output ('LAB_START_OK:' + $r.message) } catch { Write-Output ('LAB_START_ERROR:' + $_.Exception.Message) }" > "%TEMP%\academylab_labstart.tmp" 2>nul
+        powershell -NoProfile -NonInteractive -Command "try { $r = Invoke-RestMethod -Uri '%PLATFORM_URL%/api/lab/start' -Method Post -Body '{}' -ContentType 'application/json' -Headers @{ Origin = 'http://127.0.0.1:8765' } -TimeoutSec 10; Write-Output ('LAB_START_OK:' + $r.message) } catch { Write-Output ('LAB_START_ERROR:' + $_.Exception.Message) }" > "%TEMP%\academylab_labstart.tmp" 2>nul
         set /p LAB_START=<"%TEMP%\academylab_labstart.tmp"
         del "%TEMP%\academylab_labstart.tmp" 2>nul
         echo   Respuesta: !LAB_START!

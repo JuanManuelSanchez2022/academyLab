@@ -23,6 +23,7 @@ import linux_virtual_adapter
 
 WEB_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = WEB_DIR / "catalog" / "learning_catalog.json"
+CONFIG_PATH = WEB_DIR / "platform_config.json"
 BASIC_CONTENT_PATH = WEB_DIR / "catalog" / "basic_courses.json"
 INTERMEDIATE_CONTENT_PATH = WEB_DIR / "catalog" / "intermediate_courses.json"
 ADVANCED_CONTENT_PATH = WEB_DIR / "catalog" / "advanced_courses.json"
@@ -51,6 +52,11 @@ def catalog():
     return _read_json(CATALOG_PATH)
 
 
+def _study_routes_test_mode():
+    config = _read_json(CONFIG_PATH)
+    return config.get("study_routes_test_mode") is True
+
+
 def content(level_id: str = "basic"):
     path = LEVEL_CONTENT_PATHS.get(level_id)
     if path is None:
@@ -76,7 +82,12 @@ def linux_environment_status():
 def public_catalog():
     data = catalog()
     status = linux_runtime.status()
-    availability = "available" if status.get("available") else "pending_environment"
+    test_mode = _study_routes_test_mode()
+    availability = (
+        "available"
+        if test_mode or status.get("available")
+        else "pending_environment"
+    )
     note = (
         f"Ubuntu {status.get('distribution')} está operativo en WSL 2; "
         "las prácticas ejecutan comandos permitidos en un espacio aislado."
@@ -152,6 +163,10 @@ def _course_level_metadata(course_id, level_id="basic"):
 
 def _assert_prerequisites(learner_id, course_id, level_id="basic"):
     level = _course_level_metadata(course_id, level_id)
+    if _study_routes_test_mode():
+        if level.get("availability") == "blocked_prerequisites":
+            return
+        return
     if level.get("availability") == "blocked_prerequisites":
         raise progress_store.LearningAccessError("El curso está bloqueado por requisitos previos.")
     missing = progress_store.missing_competencies(
@@ -167,7 +182,8 @@ def _assert_prerequisites(learner_id, course_id, level_id="basic"):
 def _assert_module_access(learner_id, course, module, activity_type, level_id="basic",
                           require_environment=True):
     _assert_prerequisites(learner_id, course["id"], level_id)
-    if course["id"] == "linux" and require_environment:
+    test_mode = _study_routes_test_mode()
+    if course["id"] == "linux" and require_environment and not test_mode:
         environment = linux_runtime.status()
         if not environment.get("available"):
             raise progress_store.LearningAccessError(
@@ -177,6 +193,10 @@ def _assert_module_access(learner_id, course, module, activity_type, level_id="b
         raise progress_store.LearningAccessError("Inicia el curso antes de realizar esta actividad.")
 
     module_index = course["modules"].index(module)
+    if test_mode:
+        if activity_type == "assessment":
+            return
+        return
     completed_modules = progress_store.completed_module_ids(learner_id, course["id"])
     if any(
         item["id"] not in completed_modules
@@ -271,9 +291,14 @@ def get_course(course_id, level_id="basic"):
     if course_id == "linux":
         environment = linux_environment_status()
         public_course["environment_status"] = environment
-        public_course["environment_required"] = not environment["available"]
+        test_mode = _study_routes_test_mode()
+        public_course["environment_required"] = (
+            not test_mode and not environment["available"]
+        )
         public_course["availability"] = (
-            "available" if environment["available"] else "pending_environment"
+            "available"
+            if test_mode or environment["available"]
+            else "pending_environment"
         )
     return public_course
 
@@ -319,7 +344,7 @@ def start_course(learner_id, course_id, level_id="basic"):
             not linux_runtime.status().get("available")
             if course_id == "linux"
             else selected.get("environment_required", False)
-        ),
+        ) if not _study_routes_test_mode() else False,
     )
     return progress_store.get_progress(learner_id)
 
